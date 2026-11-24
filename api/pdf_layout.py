@@ -1,4 +1,4 @@
-"""Read a resume PDF by its layout, with no AI: lines, bold text, indents, bullets and links."""
+"""Read a resume PDF by its layout, with no AI: lines, columns, bold text, indents and links."""
 
 from __future__ import annotations
 
@@ -9,12 +9,19 @@ from io import BytesIO
 import pdfplumber
 
 _MONTH = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?"
-_DATE_RANGE = re.compile(
-    rf"(?P<start>(?:{_MONTH}\s+)?\d{{4}})\s*(?:–|—|-|to)\s*"
-    rf"(?P<end>(?:{_MONTH}\s+)?\d{{4}}|Present|Current|Now)\s*$",
+_DATE = rf"(?:{_MONTH}\s+\d{{4}}|\d{{1,2}}/\d{{4}}|\d{{4}})"
+_END = rf"(?:{_DATE}|Present|Current|Now|Till\s+date)"
+_RANGE = rf"(?P<start>{_DATE})\s*(?:–|—|-|to)\s*(?P<end>{_END})"
+_DATE_RANGE = re.compile(rf"{_RANGE}\s*$", re.IGNORECASE)
+_DATE_ONE = re.compile(rf"(?P<start>{_DATE})\s*$", re.IGNORECASE)
+_LEADING_DATE = re.compile(rf"^\s*{_RANGE}\s+", re.IGNORECASE)
+_ROLE = re.compile(
+    r"\b(engineer|developer|manager|intern|analyst|designer|lead|scientist|consultant|"
+    r"architect|sde|director|founder|head|associate|specialist|administrator|programmer|"
+    r"researcher|officer|trainee|fellow)\b",
     re.IGNORECASE,
 )
-_DATE_ONE = re.compile(rf"(?P<start>(?:{_MONTH}\s+)?\d{{4}})\s*$", re.IGNORECASE)
+_PLACE = re.compile(r"^[A-Z][\w .'-]*,\s*[A-Z][\w .'-]*$|^remote$", re.IGNORECASE)
 _BULLET_MARKS = {"•", "●", "▪", "◦", "‣", "·", "-", "–", "*"}
 _LINK_WORDS = {"github", "link", "live", "demo", "code", "website"}
 MAIN_SECTIONS = ("experience", "projects", "education")
@@ -57,6 +64,64 @@ def _is_bold(fontname: str) -> bool:
     return any(mark in name for mark in ("bold", "black", "heavy"))
 
 
+def _cluster(words: list[dict]) -> list[list[dict]]:
+    clusters: list[list[dict]] = []
+    for word in sorted(words, key=lambda w: (w["top"], w["x0"])):
+        if clusters and abs(word["top"] - clusters[-1][0]["top"]) <= 3:
+            clusters[-1].append(word)
+        else:
+            clusters.append([word])
+    for cluster in clusters:
+        cluster.sort(key=lambda w: w["x0"])
+    return clusters
+
+
+def _find_gutter(clusters: list[list[dict]], width: float) -> float | None:
+    """The x position of an empty strip running down the page between two columns."""
+    if len(clusters) < 8:
+        return None
+    total_words = sum(len(cluster) for cluster in clusters)
+    best: tuple[int, float] | None = None
+    x = width * 0.25
+    while x <= width * 0.75:
+        crossing = left = left_rows = right_rows = 0
+        for cluster in clusters:
+            before = [w for w in cluster if w["x1"] <= x - 3]
+            after = [w for w in cluster if w["x0"] >= x + 3]
+            left += len(before)
+            left_rows += bool(before)
+            right_rows += bool(after)
+            if len(before) + len(after) < len(cluster):
+                crossing += 1
+            elif before and after and after[0]["x0"] - before[-1]["x1"] < 10:
+                crossing += 1
+        right = total_words - left
+        if (
+            crossing <= len(clusters) * 0.1
+            and left_rows >= len(clusters) * 0.2
+            and right_rows >= len(clusters) * 0.2
+            and left >= total_words * 0.15
+            and right >= total_words * 0.25
+            and (best is None or crossing < best[0])
+        ):
+            best = (crossing, x)
+        x += 4
+    return best[1] if best else None
+
+
+def _page_clusters(words: list[dict], width: float) -> list[list[dict]]:
+    """Rows in reading order. Side-by-side columns are read one after the other."""
+    clusters = _cluster(words)
+    gutter = _find_gutter(clusters, width)
+    if gutter is None:
+        return clusters
+    left = [w for w in words if (w["x0"] + w["x1"]) / 2 < gutter]
+    right = [w for w in words if (w["x0"] + w["x1"]) / 2 >= gutter]
+    biggest = max(words, key=lambda w: w["size"])
+    first, second = (left, right) if biggest in left else (right, left)
+    return [*_cluster(first), *_cluster(second)]
+
+
 def read_rows(file_bytes: bytes) -> list[Row]:
     rows: list[Row] = []
     with pdfplumber.open(BytesIO(file_bytes)) as pdf:
@@ -64,33 +129,32 @@ def read_rows(file_bytes: bytes) -> list[Row]:
             words = page.extract_words(
                 extra_attrs=["fontname", "size"], x_tolerance=1.5, y_tolerance=2
             )
+            if not words:
+                continue
             marks = [
                 s
                 for s in [*page.curves, *page.rects]
                 if s["x1"] - s["x0"] <= 8 and s["bottom"] - s["top"] <= 8
             ]
-            clusters: list[list[dict]] = []
-            for word in sorted(words, key=lambda w: (w["top"], w["x0"])):
-                if clusters and abs(word["top"] - clusters[-1][0]["top"]) <= 3:
-                    clusters[-1].append(word)
-                else:
-                    clusters.append([word])
-            for cluster in clusters:
-                cluster.sort(key=lambda w: w["x0"])
+            for cluster in _page_clusters(words, page.width):
                 top = min(w["top"] for w in cluster)
                 bottom = max(w["bottom"] for w in cluster)
                 first_x = cluster[0]["x0"]
                 marked = any(
-                    m["x1"] <= first_x + 1 and m["bottom"] >= top and m["top"] <= bottom
+                    first_x - 16 <= m["x0"] and m["x1"] <= first_x + 1
+                    and m["bottom"] >= top and m["top"] <= bottom
                     for m in marks
                 )
                 if len(cluster) > 1 and cluster[0]["text"] in _BULLET_MARKS:
                     cluster = cluster[1:]
                     marked = True
+                left, right = cluster[0]["x0"], cluster[-1]["x1"]
                 links = [
                     str(link["uri"])
                     for link in page.hyperlinks
-                    if link.get("uri") and link["bottom"] >= top and link["top"] <= bottom
+                    if link.get("uri")
+                    and link["bottom"] >= top and link["top"] <= bottom
+                    and link["x1"] >= left and link["x0"] <= right
                 ]
                 rows.append(
                     Row(
@@ -106,7 +170,7 @@ def read_rows(file_bytes: bytes) -> list[Row]:
 
 
 def has_two_columns(rows: list[Row]) -> bool:
-    """Side-by-side columns mix up reading order, so those resumes go to the AI import."""
+    """Columns that could not be separated mix up reading order, so those go to the AI import."""
     split = 0
     for row in rows:
         for left, right in zip(row.words, row.words[1:]):
@@ -131,27 +195,45 @@ def split_by_headings(rows: list[Row], headings: dict[str, str]) -> dict[str, li
     return parts
 
 
+def _take_date(text: str) -> tuple[str, str, str]:
+    """(text without its trailing date, start, end)."""
+    match = _DATE_RANGE.search(text) or _DATE_ONE.search(text)
+    if not match:
+        return text.strip(), "", ""
+    end = match.groupdict().get("end") or ""
+    return text[: match.start()].rstrip(" ,|–—-"), match.group("start"), end
+
+
+def _entry_words(row: Row) -> tuple[list[Word], str, str]:
+    """The row's words without a date at its start (common in table layouts)."""
+    match = _LEADING_DATE.match(row.text)
+    if not match:
+        return row.words, "", ""
+    return row.words[len(match.group(0).split()) :], match.group("start"), match.group("end")
+
+
 def _split_entry_line(row: Row) -> tuple[str, str, str, str]:
-    """(bold lead, the rest, start date, end date)."""
-    full = row.text
-    match = _DATE_RANGE.search(full) or _DATE_ONE.search(full)
-    start = match.group("start") if match else ""
-    end = match.groupdict().get("end") or "" if match else ""
-    body = full[: match.start()].rstrip(" ,|–-") if match else full
+    """(lead text, the rest, start date, end date)."""
+    words, start, end = _entry_words(row)
+    body, tail_start, tail_end = _take_date(" ".join(word.text for word in words))
+    start, end = start or tail_start, end or tail_end
+    if "|" in body:
+        pieces = [piece.strip() for piece in body.split("|") if piece.strip()]
+        return pieces[0] if pieces else "", " | ".join(pieces[1:]), start, end
     lead_words = []
-    for word in row.words:
+    for word in words:
         if not word.bold:
             break
         lead_words.append(word.text)
     lead = " ".join(lead_words)
-    if lead and body.startswith(lead):
+    if lead and len(lead) < len(body) and body.startswith(lead):
         rest = body[len(lead) :]
-    elif lead:  # the date was bold too
+    elif lead:  # the whole line is bold
         lead, rest = body, ""
     else:
-        pieces = re.split(r"\s+(?:\||–|—|@)\s+", body, maxsplit=1)
+        pieces = re.split(r"\s+(?:–|—|@)\s+", body, maxsplit=1)
         lead, rest = pieces[0], pieces[1] if len(pieces) > 1 else ""
-    return lead.strip(" ,|–-"), rest.strip(" ,|–-"), start, end
+    return lead.strip(" ,|–—-"), rest.strip(" ,|–—-"), start, end
 
 
 def _join_wrapped(text: str, line: str) -> str:
@@ -165,7 +247,8 @@ def _group_entries(rows: list[Row]) -> list[dict]:
     for row in rows:
         is_point = row.marked or row.x > base + 4
         if not is_point:
-            starts_bold = row.words[0].bold
+            words, _start, _end = _entry_words(row)
+            starts_bold = bool(words) and words[0].bold
             if starts_bold or not entries or entries[-1]["points"]:
                 entries.append({"row": row, "subtitles": [], "points": []})
             else:
@@ -178,18 +261,89 @@ def _group_entries(rows: list[Row]) -> list[dict]:
         new_point = row.marked if any_marks else (
             not previous or previous.endswith((".", "!", "?")) or row.text[:1].isupper()
         )
-        if new_point:
+        if new_point or not points:
             points.append(row.text)
         else:
             points[-1] = _join_wrapped(previous, row.text)
     return entries
 
 
-def _technologies(text: str, has_link: bool) -> list[str]:
+def _technologies(text: str) -> list[str]:
     words = text.split()
-    if words and (has_link or words[-1].lower() in _LINK_WORDS) and words[-1].lower() in _LINK_WORDS:
+    if words and words[-1].lower() in _LINK_WORDS:
         words = words[:-1]
     return [t.strip() for t in re.split(r",|\s\+\s|\|", " ".join(words)) if t.strip()]
+
+
+def _clean_subtitles(subtitles: list[str], start: str, end: str) -> tuple[list[str], str, str]:
+    """Pull dates out of the lines under an entry's first line."""
+    cleaned = []
+    for line in subtitles:
+        text, line_start, line_end = _take_date(line)
+        if line_start and not start:
+            start, end = line_start, line_end
+        elif line_start:
+            text = line  # a second date belongs to the text
+        if text:
+            cleaned.append(text)
+    return cleaned, start, end
+
+
+def _experience_item(entry: dict) -> dict:
+    lead, rest, start, end = _split_entry_line(entry["row"])
+    subtitles, start, end = _clean_subtitles(entry["subtitles"], start, end)
+    location = ""
+    lines = [rest, *subtitles] if rest else list(subtitles)
+    kept = []
+    for line in lines:
+        if not location and _PLACE.match(line) and not _ROLE.search(line):
+            location = line
+        else:
+            kept.append(line)
+    other = kept[0] if kept else ""
+    company, title = lead, other
+    if _ROLE.search(lead) and other and not _ROLE.search(other):
+        company, title = other, lead
+    return {
+        "company": company,
+        "title": title,
+        "location": location,
+        "startDate": start,
+        "endDate": end,
+        "bullets": [*kept[1:], *entry["points"]],
+    }
+
+
+def _project_item(entry: dict) -> dict:
+    lead, rest, start, end = _split_entry_line(entry["row"])
+    links = [u for u in entry["row"].links if not u.lower().startswith("mailto:")]
+    return {
+        "name": lead,
+        "technologies": _technologies(rest),
+        "url": links[0] if links else "",
+        "description": " ".join(entry["subtitles"]),
+        "startDate": start,
+        "endDate": end,
+        "bullets": entry["points"],
+    }
+
+
+def _education_item(entry: dict) -> dict:
+    lead, rest, start, end = _split_entry_line(entry["row"])
+    subtitles, start, end = _clean_subtitles(entry["subtitles"], start, end)
+    institution, _, location = lead.partition(", ")
+    degree = subtitles[0] if subtitles else rest
+    details = [*subtitles[1:], *entry["points"]]
+    if subtitles and rest:
+        details.insert(0, rest)
+    return {
+        "institution": institution,
+        "location": location,
+        "degree": degree,
+        "startDate": start,
+        "endDate": end,
+        "details": details,
+    }
 
 
 def parse_entries(section: str, rows: list[Row]) -> list[dict]:
@@ -198,50 +352,24 @@ def parse_entries(section: str, rows: list[Row]) -> list[dict]:
         return []
     if section == "achievements":
         return [{"title": row.text} for row in rows]
-    entries = _group_entries(rows)
-    items: list[dict] = []
-    for entry in entries:
-        lead, rest, start, end = _split_entry_line(entry["row"])
-        if not lead:
-            return []
-        subtitles = entry["subtitles"]
-        if section == "experience":
-            title = rest or (subtitles[0] if subtitles else "")
-            extra = subtitles[1:] if not rest else subtitles
-            items.append(
-                {
-                    "company": lead,
-                    "title": title,
-                    "startDate": start,
-                    "endDate": end,
-                    "bullets": [*extra, *entry["points"]],
-                }
-            )
-        elif section == "projects":
-            links = [u for u in entry["row"].links if not u.lower().startswith("mailto:")]
-            items.append(
-                {
-                    "name": lead,
-                    "technologies": _technologies(rest, bool(links)),
-                    "url": links[0] if links else "",
-                    "description": " ".join(subtitles),
-                    "bullets": entry["points"],
-                }
-            )
-        else:  # education
-            institution, _, location = lead.partition(", ")
-            degree = subtitles[0] if subtitles else rest
-            details = [*subtitles[1:], *entry["points"]]
-            if subtitles and rest:
-                details.insert(0, rest)
-            items.append(
-                {
-                    "institution": institution,
-                    "location": location,
-                    "degree": degree,
-                    "startDate": start,
-                    "endDate": end,
-                    "details": details,
-                }
-            )
-    return items
+    build = {
+        "experience": _experience_item,
+        "projects": _project_item,
+        "education": _education_item,
+    }[section]
+    items = [build(entry) for entry in _group_entries(rows)]
+    return items if all(entries_look_right(section, [item]) for item in items) else []
+
+
+def entries_look_right(section: str, items: list[dict]) -> bool:
+    """A wrong guess is worse than a slower answer, so unclear entries go to review."""
+    for item in items:
+        if section == "experience" and not (
+            item.get("company") and item.get("title") and item.get("startDate")
+        ):
+            return False
+        if section == "projects" and (not item.get("name") or "," in item["name"]):
+            return False
+        if section == "education" and not (item.get("institution") and item.get("degree")):
+            return False
+    return True

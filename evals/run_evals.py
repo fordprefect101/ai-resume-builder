@@ -2073,6 +2073,18 @@ def test_pdf_instant_import() -> bool:
     if not has_two_columns(columns):
         problems.append("two-column layout not noticed")
 
+    from pdf_layout import _find_gutter
+
+    def fake(x0, x1, top):
+        return {"x0": x0, "x1": x1, "top": top}
+
+    sidebar = [[fake(30, 150, n * 12)] for n in range(10)] + [[fake(230, 560, n * 12 + 5)] for n in range(14)]
+    if _find_gutter(sidebar, 600) is None:
+        problems.append("a sidebar column was not found")
+    single = [[fake(30, 300, n * 12), fake(305, 560, n * 12)] for n in range(20)]
+    if _find_gutter(single, 600) is not None:
+        problems.append("a single column was mistaken for two")
+
     source_lines = ["Example Corp Software Engineer", "Built billing service"]
     payload = normalize_payload(
         pdf_import.normalize_imported_payload(

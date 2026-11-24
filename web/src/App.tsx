@@ -308,7 +308,7 @@ function App() {
   // The AI sorts unclear sections in the background. Show the result when it lands.
   async function followImportCleanup(id: string, fromVersion: number) {
     let seen = fromVersion
-    for (let i = 0; i < 40; i += 1) {
+    for (let i = 0; i < 60; i += 1) {
       await new Promise((resolve) => window.setTimeout(resolve, 5000))
       if (sessionIdRef.current !== id) return
       try {

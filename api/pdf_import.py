@@ -262,10 +262,20 @@ def structure_resume_text(text: str) -> dict:
 NEEDS_REVIEW = "Needs review"
 SECTION_DEADLINE_SECONDS = 75
 SECTION_CALL_SECONDS = 35
+# Nobody waits on the background pass, so it can outlast a free model's queue.
+BACKGROUND_DEADLINE_SECONDS = 270
+BACKGROUND_CALL_SECONDS = 120
 MIN_CAPTURED = 0.9
 INSTANT_MIN_CAPTURED = 0.95
 
 _HEADINGS = {
+    "career overview": "summary", "career summary": "summary", "career objective": "summary",
+    "career history": "experience", "professional background": "experience",
+    "relevant experience": "experience", "industry experience": "experience",
+    "side projects": "projects", "notable projects": "projects", "open source": "projects",
+    "academics": "education", "qualifications": "education", "education & training": "education",
+    "technical proficiencies": "skills", "technologies": "skills", "tech stack": "skills",
+    "skills & technologies": "skills", "core competencies": "skills",
     "summary": "summary", "profile": "summary", "objective": "summary", "about": "summary",
     "about me": "summary", "professional summary": "summary",
     "experience": "experience", "work experience": "experience", "work history": "experience",
@@ -436,7 +446,7 @@ def _rebuild_lists(section: str, items: list, lines: list[str]) -> list:
     return rebuilt
 
 
-def _ask_section(section: str, source: str) -> list:
+def _ask_section(section: str, source: str, call_seconds: int = SECTION_CALL_SECONDS) -> list:
     lines = [line for line in source.splitlines() if line.strip()]
     numbered = "\n".join(f"{n}: {line.strip()}" for n, line in enumerate(lines, 1))
     response = client.chat.completions.create(
@@ -458,7 +468,7 @@ def _ask_section(section: str, source: str) -> list:
         ],
         response_format={"type": "json_object"},
         temperature=0,
-        timeout=SECTION_CALL_SECONDS,
+        timeout=call_seconds,
     )
     data = json.loads(response.choices[0].message.content or "{}")
     items = data.get("items") if isinstance(data, dict) else None
@@ -488,11 +498,11 @@ def _missing_lines(source: str, items: list) -> list[str]:
     return missing
 
 
-def _read_section(section: str, source: str) -> list:
+def _read_section(section: str, source: str, call_seconds: int = SECTION_CALL_SECONDS) -> list:
     best: list = []
     for _attempt in range(2):
         try:
-            items = _ask_section(section, source)
+            items = _ask_section(section, source, call_seconds)
         except Exception:
             continue
         if _captured(source, items) >= _captured(source, best):
@@ -503,14 +513,18 @@ def _read_section(section: str, source: str) -> list:
     return [*best, _review_item(section, missing)] if missing else best
 
 
-def _read_sections(jobs: dict[str, str]) -> dict[str, list]:
+def _read_sections(
+    jobs: dict[str, str],
+    deadline: int = SECTION_DEADLINE_SECONDS,
+    call_seconds: int = SECTION_CALL_SECONDS,
+) -> dict[str, list]:
     """Read all sections at once. A section past the deadline keeps its original text."""
     pool = ThreadPoolExecutor(max_workers=max(len(jobs), 1))
     futures = {
-        pool.submit(contextvars.copy_context().run, _read_section, section, source): section
+        pool.submit(contextvars.copy_context().run, _read_section, section, source, call_seconds): section
         for section, source in jobs.items()
     }
-    done, _late = wait(futures, timeout=SECTION_DEADLINE_SECONDS)
+    done, _late = wait(futures, timeout=deadline)
     pool.shutdown(wait=False, cancel_futures=True)
     results: dict[str, list] = {}
     for section, source in jobs.items():
@@ -631,7 +645,7 @@ def read_review_sections(payload: dict) -> dict:
     if not jobs:
         return {}
     results: dict = {}
-    for section, items in _read_sections(jobs).items():
+    for section, items in _read_sections(jobs, BACKGROUND_DEADLINE_SECONDS, BACKGROUND_CALL_SECONDS).items():
         sorted_items = [i for i in items if i.get(_REVIEW_FIELD[section][0]) != NEEDS_REVIEW]
         if sorted_items:
             results[section] = {**held[section], "items": items}
