@@ -65,6 +65,36 @@ export const TEMPLATES: ResumeTemplate[] = [
     summaryLabel: 'Career objective',
   },
   {
+    id: 'uk-cv',
+    name: 'UK two-page CV',
+    group: 'General',
+    markets: ['UK'],
+    description: 'Personal statement and key skills first, with room to run to two pages.',
+    leadSections: [],
+    skillsPosition: 'top',
+    summaryLabel: 'Personal statement',
+  },
+  {
+    id: 'europass',
+    name: 'Europass style',
+    group: 'General',
+    markets: ['Europe'],
+    description: 'Dates on the left of every entry, in the order European employers know.',
+    leadSections: ['experience', 'education', 'languages'],
+    skillsPosition: 'bottom',
+    summaryLabel: 'About me',
+  },
+  {
+    id: 'career-changer',
+    name: 'Career changer',
+    group: 'General',
+    markets: ['India', 'US', 'UK', 'Europe'],
+    description: 'Skills and relevant projects first, so a new direction reads clearly.',
+    leadSections: ['projects', 'volunteering', 'certifications'],
+    skillsPosition: 'top',
+    summaryLabel: 'Profile',
+  },
+  {
     id: 'software',
     name: 'Software and IT',
     group: 'Industry',
@@ -75,6 +105,30 @@ export const TEMPLATES: ResumeTemplate[] = [
     summaryLabel: 'Summary',
   },
 ]
+
+// Industry templates continue here.
+TEMPLATES.push(
+  {
+    id: 'sales',
+    name: 'Sales and business',
+    group: 'Industry',
+    markets: ['India', 'US', 'UK', 'Europe'],
+    description: 'Results up front: experience and achievements lead, numbers stand out.',
+    leadSections: ['experience', 'achievements'],
+    skillsPosition: 'bottom',
+    summaryLabel: 'Profile',
+  },
+  {
+    id: 'finance',
+    name: 'Finance and accounting',
+    group: 'Industry',
+    markets: ['India', 'US', 'UK', 'Europe'],
+    description: 'Conservative serif look, with certifications right after experience.',
+    leadSections: ['experience', 'certifications', 'education'],
+    skillsPosition: 'bottom',
+    summaryLabel: 'Summary',
+  },
+)
 
 export const DEFAULT_TEMPLATE_ID = 'classic'
 

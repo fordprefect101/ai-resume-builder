@@ -15,6 +15,7 @@ _RANGE = rf"(?P<start>{_DATE})\s*(?:–|—|-|to)\s*(?P<end>{_END})"
 _DATE_RANGE = re.compile(rf"{_RANGE}\s*$", re.IGNORECASE)
 _DATE_ONE = re.compile(rf"(?P<start>{_DATE})\s*$", re.IGNORECASE)
 _LEADING_DATE = re.compile(rf"^\s*{_RANGE}\s+", re.IGNORECASE)
+_LEADING_ONE = re.compile(rf"^\s*(?P<start>{_DATE})\s+", re.IGNORECASE)
 _ROLE = re.compile(
     r"\b(engineer|developer|manager|intern|analyst|designer|lead|scientist|consultant|"
     r"architect|sde|director|founder|head|associate|specialist|administrator|programmer|"
@@ -118,11 +119,22 @@ def _find_gutter(clusters: list[list[dict]], width: float) -> float | None:
     return best[1] if best else None
 
 
+def _date_column(clusters: list[list[dict]], gutter: float) -> bool:
+    """Dates printed to the left of each entry (Europass, tables) are not a second column."""
+    left = [
+        " ".join(w["text"] for w in cluster if (w["x0"] + w["x1"]) / 2 < gutter)
+        for cluster in clusters
+    ]
+    left = [text for text in left if text]
+    dates = sum(bool(re.fullmatch(rf"\s*{_RANGE}\s*|\s*{_DATE}\s*", text, re.IGNORECASE)) for text in left)
+    return bool(left) and dates / len(left) >= 0.6
+
+
 def _page_clusters(words: list[dict], width: float) -> list[list[dict]]:
     """Rows in reading order. Side-by-side columns are read one after the other."""
     clusters = _cluster(words)
     gutter = _find_gutter(clusters, width)
-    if gutter is None:
+    if gutter is None or _date_column(clusters, gutter):
         return clusters
     left = [w for w in words if (w["x0"] + w["x1"]) / 2 < gutter]
     right = [w for w in words if (w["x0"] + w["x1"]) / 2 >= gutter]
@@ -216,9 +228,14 @@ def _take_date(text: str) -> tuple[str, str, str]:
 def _entry_words(row: Row) -> tuple[list[Word], str, str]:
     """The row's words without a date at its start (common in table layouts)."""
     match = _LEADING_DATE.match(row.text)
-    if not match:
-        return row.words, "", ""
-    return row.words[len(match.group(0).split()) :], match.group("start"), match.group("end")
+    if match:
+        return row.words[len(match.group(0).split()) :], match.group("start"), match.group("end")
+    one = _LEADING_ONE.match(row.text)
+    taken = len(one.group(0).split()) if one else 0
+    if one and taken < len(row.words) and row.words[taken].bold:
+        # a single year before a bold title: "2023  AWS Certified Developer"
+        return row.words[taken:], one.group("start"), ""
+    return row.words, "", ""
 
 
 def _split_entry_line(row: Row) -> tuple[str, str, str, str]:
@@ -254,7 +271,13 @@ def _group_entries(rows: list[Row]) -> list[dict]:
     any_marks = any(row.marked for row in rows)
     entries: list[dict] = []
     for row in rows:
-        is_point = row.marked or row.x > base + 4
+        if any_marks:
+            # With real bullet marks, an unmarked indented line is a detail under the
+            # entry's first line (Europass puts the company there), unless it carries
+            # on a bullet that has already started.
+            is_point = row.marked or (bool(entries) and bool(entries[-1]["points"]) and row.x > base + 4)
+        else:
+            is_point = row.x > base + 4
         if not is_point:
             words, _start, _end = _entry_words(row)
             starts_bold = bool(words) and words[0].bold
@@ -348,6 +371,11 @@ def _project_item(entry: dict) -> dict:
 
 def _education_item(entry: dict) -> dict:
     lead, rest, start, end = _split_entry_line(entry["row"])
+    points = list(entry["points"])
+    if not rest and not entry["subtitles"] and points and len(points[0].split()) <= 8 \
+            and not points[0].rstrip().endswith("."):
+        # the school indented under the degree, with no bullet marks to tell them apart
+        entry = {**entry, "subtitles": [points.pop(0)], "points": points}
     subtitles, start, end = _clean_subtitles(entry["subtitles"], start, end)
     other = subtitles[0] if subtitles else rest
     if _DEGREE.search(lead) and other and not _DEGREE.search(other):
@@ -361,7 +389,7 @@ def _education_item(entry: dict) -> dict:
     place = re.split(r"\s+·\s+|,\s+", lead, maxsplit=1)
     location = place[1] if len(place) > 1 else ""
     degree = subtitles[0] if subtitles else rest
-    details = [*subtitles[1:], *entry["points"]]
+    details = [*subtitles[1:], *points]
     if subtitles and rest:
         details.insert(0, rest)
     return {
@@ -392,9 +420,12 @@ def _listed_item(section: str, entry: dict) -> dict:
     """One-line entries: a certification or a publication, with whatever follows it."""
     lead, rest, start, end = _split_entry_line(entry["row"])
     subtitles = list(entry["subtitles"])
+    points = list(entry["points"])
     if not rest and subtitles:
         rest = subtitles.pop(0)  # issuer or venue on its own line under the title
-    extra = " ".join([*subtitles, *entry["points"]])
+    elif not rest and points and len(points[0].split()) <= 8:
+        rest = points.pop(0)  # the same, indented
+    extra = " ".join([*subtitles, *points])
     if section == "certifications":
         return {"title": lead, "issuer": rest, "date": end or start, "description": extra}
     return {"title": lead, "venue": rest, "date": end or start, "description": extra}

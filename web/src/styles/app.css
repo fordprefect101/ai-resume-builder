@@ -1441,6 +1441,112 @@
   letter-spacing: 0.04em;
 }
 
+.tpl-uk-cv {
+  font-family: Georgia, 'Times New Roman', serif;
+  line-height: 1.55;
+}
+
+.tpl-uk-cv .resume-header {
+  border-bottom: 1px solid #1f2937;
+}
+
+.tpl-uk-cv .resume-section {
+  margin-top: 22px;
+}
+
+.tpl-uk-cv .resume-section > h2 {
+  border-bottom: none;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.tpl-europass {
+  --tpl-accent: #1e3a8a;
+  font-family: Arial, sans-serif;
+}
+
+.tpl-europass .resume-header {
+  border-bottom: 4px solid var(--tpl-accent);
+  text-align: left;
+}
+
+.tpl-europass .resume-header nav {
+  justify-content: flex-start;
+}
+
+.tpl-europass .resume-section > h2 {
+  border-bottom: none;
+  color: var(--tpl-accent);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 14px;
+}
+
+/* Dates on the left of each entry */
+.tpl-europass .resume-item-heading {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+}
+
+.tpl-europass .resume-item-heading time {
+  width: 120px;
+  color: var(--tpl-accent);
+}
+
+.tpl-career-changer {
+  --tpl-accent: #7c3aed;
+}
+
+.tpl-career-changer .resume-header {
+  border-bottom-color: var(--tpl-accent);
+}
+
+.tpl-career-changer .resume-section > h2 {
+  color: var(--tpl-accent);
+}
+
+.tpl-sales {
+  --tpl-accent: #b45309;
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+}
+
+.tpl-sales .resume-header {
+  border-bottom: 3px solid var(--tpl-accent);
+  text-align: left;
+}
+
+.tpl-sales .resume-header nav {
+  justify-content: flex-start;
+}
+
+.tpl-sales .resume-section > h2 {
+  border-bottom: none;
+  color: var(--tpl-accent);
+}
+
+.tpl-sales .resume-item li::marker {
+  color: var(--tpl-accent);
+}
+
+.tpl-finance {
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.tpl-finance .resume-header h1 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tpl-finance .resume-section > h2 {
+  font-family: Georgia, 'Times New Roman', serif;
+  border-bottom: 1px solid #1f2937;
+  letter-spacing: 0.12em;
+}
+
 @media print {
   .tpl-us-one-page {
     font-size: 10pt;
