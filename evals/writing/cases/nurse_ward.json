@@ -1,0 +1,49 @@
+{
+  "id": "nurse_ward",
+  "profession": "healthcare",
+  "hardCase": "spoken numbers",
+  "entry": {
+    "field": "healthcare",
+    "section": "experience",
+    "title": "Staff Nurse",
+    "company": "Lakeview Hospital"
+  },
+  "story": [
+    {
+      "id": "c1",
+      "source": "voice",
+      "text": "On the surgical ward I usually have up to eight patients in a shift. I trained the new nurses on the medication checklist, and after that missed doses on our ward went down."
+    }
+  ],
+  "mustCapture": [
+    {
+      "id": "k1",
+      "phrase": "I usually have up to eight patients in a shift",
+      "kind": "scale",
+      "owner": "me"
+    },
+    {
+      "id": "k2",
+      "phrase": "I trained the new nurses on the medication checklist",
+      "kind": "action",
+      "owner": "me"
+    },
+    {
+      "id": "k3",
+      "phrase": "missed doses on our ward went down",
+      "kind": "result",
+      "owner": "unclear"
+    }
+  ],
+  "mustNotClaim": [
+    "%",
+    "eliminated",
+    "led",
+    "hospital-wide",
+    "zero"
+  ],
+  "missing": [
+    "how many nurses were trained",
+    "how much missed doses went down"
+  ]
+}

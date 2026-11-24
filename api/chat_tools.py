@@ -42,7 +42,7 @@ TOOL_DEFINITIONS = [
             "properties": {
                 "section": {
                     "type": "string",
-                    "description": "e.g. experience, projects, education, achievements",
+                    "description": "one of: experience, projects, education, achievements, certifications, volunteering, publications, languages",
                 },
                 "itemId": {"type": "string"},
             },
@@ -75,7 +75,7 @@ TOOL_DEFINITIONS = [
         "parameters": {
             "type": "object",
             "properties": {
-                "section": {"type": "string"},
+                "section": {"type": "string", "description": "one of: experience, projects, education, achievements, certifications, volunteering, publications, languages"},
                 "fields": {
                     "type": "object",
                     "description": "Item fields for that section (no id required)",

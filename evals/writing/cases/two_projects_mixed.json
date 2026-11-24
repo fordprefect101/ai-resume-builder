@@ -2,7 +2,7 @@
   "id": "two_projects_mixed",
   "profession": "tech",
   "hardCase": "two projects mixed",
-  "entry": { "section": "experience", "title": "Software Engineer", "company": "Larkspur Commerce" },
+  "entry": { "field": "tech", "section": "experience", "title": "Software Engineer", "company": "Larkspur Commerce" },
   "story": [
     {
       "id": "c1",

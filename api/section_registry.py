@@ -89,6 +89,59 @@ SECTION_REGISTRY: dict[str, dict] = {
         "allowAdd": True,
         "allowExclude": True,
     },
+    # Optional sections, common outside tech. The voice interview never insists on them.
+    "certifications": {
+        "kind": "certification",
+        "title": "Certifications and licences",
+        "idPrefix": "cert_",
+        "requiredFields": ["title"],
+        "intakeFields": ["title", "issuer", "date"],
+        "optionalFields": ["issuer", "date", "expires", "credentialId", "url", "status"],
+        "labelFields": ["title"],
+        "enrich": False,
+        "polishBullets": False,
+        "allowAdd": True,
+        "allowExclude": True,
+    },
+    "volunteering": {
+        "kind": "volunteering",
+        "title": "Volunteering",
+        "idPrefix": "vol_",
+        "requiredFields": ["organization", "role"],
+        "intakeFields": ["organization", "role", "startDate", "endDate", "bullets"],
+        "optionalFields": ["location", "startDate", "endDate", "bullets", "status"],
+        "labelFields": ["organization", "role"],
+        "enrich": False,
+        "polishBullets": True,
+        "allowAdd": True,
+        "allowExclude": True,
+    },
+    "publications": {
+        "kind": "publication",
+        "title": "Publications",
+        "idPrefix": "pub_",
+        "requiredFields": ["title"],
+        "intakeFields": ["title", "venue", "date"],
+        "optionalFields": ["venue", "date", "authors", "url", "description", "status"],
+        "labelFields": ["title"],
+        "enrich": False,
+        "polishBullets": False,
+        "allowAdd": True,
+        "allowExclude": True,
+    },
+    "languages": {
+        "kind": "language",
+        "title": "Languages",
+        "idPrefix": "lang_",
+        "requiredFields": ["title"],
+        "intakeFields": ["title", "level"],
+        "optionalFields": ["level", "status"],
+        "labelFields": ["title"],
+        "enrich": False,
+        "polishBullets": False,
+        "allowAdd": True,
+        "allowExclude": True,
+    },
 }
 
 CUSTOM_SECTION_DEFAULTS: dict = {
@@ -104,7 +157,13 @@ CUSTOM_SECTION_DEFAULTS: dict = {
     "allowExclude": True,
 }
 
-BUILTIN_SECTION_ORDER = ["experience", "projects", "education", "achievements"]
+# The four the voice interview walks through; each must be filled or skipped on purpose.
+CORE_SECTIONS = ["experience", "projects", "education", "achievements"]
+# Every built-in section, in default resume order. Empty ones never show on the resume.
+BUILTIN_SECTION_ORDER = [
+    "experience", "projects", "education", "certifications",
+    "achievements", "volunteering", "publications", "languages",
+]
 
 
 def get_section_profile(section: str) -> dict:

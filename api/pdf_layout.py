@@ -18,7 +18,8 @@ _LEADING_DATE = re.compile(rf"^\s*{_RANGE}\s+", re.IGNORECASE)
 _ROLE = re.compile(
     r"\b(engineer|developer|manager|intern|analyst|designer|lead|scientist|consultant|"
     r"architect|sde|director|founder|head|associate|specialist|administrator|programmer|"
-    r"researcher|officer|trainee|fellow)\b",
+    r"researcher|officer|trainee|fellow|volunteer|coordinator|mentor|tutor|organi[sz]er|"
+    r"president|secretary|treasurer|teacher|nurse|accountant|executive|representative)\b",
     re.IGNORECASE,
 )
 _PLACE = re.compile(r"^[A-Z][\w .'-]*,\s*[A-Z][\w .'-]*$|^remote$", re.IGNORECASE)
@@ -346,12 +347,49 @@ def _education_item(entry: dict) -> dict:
     }
 
 
+def _languages(rows: list[Row]) -> list[dict]:
+    """`Hindi (Native), English (Fluent)` or one language per line, `Hindi – Native`."""
+    items = []
+    for row in rows:
+        for piece in re.split(r",|·|\|", row.text):
+            piece = piece.strip(" •-")
+            if not piece:
+                continue
+            match = re.match(r"^(.+?)\s*\((.+)\)$", piece) or re.match(r"^(.+?)\s*(?:–|—|-|:)\s*(.+)$", piece)
+            name, level = (match.group(1), match.group(2)) if match else (piece, "")
+            items.append({"title": name.strip(), "level": level.strip()})
+    return items
+
+
+def _listed_item(section: str, entry: dict) -> dict:
+    """One-line entries: a certification or a publication, with whatever follows it."""
+    lead, rest, start, end = _split_entry_line(entry["row"])
+    extra = " ".join([*entry["subtitles"], *entry["points"]])
+    if section == "certifications":
+        return {"title": lead, "issuer": rest, "date": end or start, "description": extra}
+    return {"title": lead, "venue": rest, "date": end or start, "description": extra}
+
+
 def parse_entries(section: str, rows: list[Row]) -> list[dict]:
     """Entries for one section. Empty when the layout is not clear enough to trust."""
     if not rows:
         return []
     if section == "achievements":
         return [{"title": row.text} for row in rows]
+    if section == "languages":
+        return _languages(rows)
+    if section in ("certifications", "publications"):
+        items = [_listed_item(section, entry) for entry in _group_entries(rows)]
+        return items if all(entries_look_right(section, [item]) for item in items) else []
+    if section == "volunteering":
+        items = []
+        for entry in _group_entries(rows):
+            job = _experience_item(entry)
+            items.append({
+                "organization": job["company"], "role": job["title"], "location": job["location"],
+                "startDate": job["startDate"], "endDate": job["endDate"], "bullets": job["bullets"],
+            })
+        return items if all(entries_look_right(section, [item]) for item in items) else []
     build = {
         "experience": _experience_item,
         "projects": _project_item,
@@ -371,5 +409,9 @@ def entries_look_right(section: str, items: list[dict]) -> bool:
         if section == "projects" and (not item.get("name") or "," in item["name"]):
             return False
         if section == "education" and not (item.get("institution") and item.get("degree")):
+            return False
+        if section == "volunteering" and not item.get("organization"):
+            return False
+        if section in ("certifications", "publications", "languages") and not item.get("title"):
             return False
     return True

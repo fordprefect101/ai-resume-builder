@@ -72,6 +72,26 @@ export async function startIntake(): Promise<ResumeResponse> {
   return parseOk(res, `Start intake failed: ${res.status}`);
 }
 
+export const CAREER_FIELDS = [
+  { id: 'general', label: 'Any other field' },
+  { id: 'student', label: 'Student or fresher' },
+  { id: 'tech', label: 'Software and IT' },
+  { id: 'sales', label: 'Sales, marketing and business' },
+  { id: 'healthcare', label: 'Healthcare' },
+  { id: 'teaching', label: 'Teaching and education' },
+  { id: 'finance', label: 'Finance, accounting and admin' },
+] as const
+
+export async function setCareerField(sessionId: string, field: string): Promise<ResumeResponse> {
+  const res = await fetch(`${API_BASE}/resume/${encodeURIComponent(sessionId)}/career-field`, {
+    ...creds,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ field }),
+  })
+  return parseOk(res, 'Could not save your field')
+}
+
 export type ImportResponse = ResumeResponse & { needsReview?: string[] }
 
 export async function importResumePdf(file: File): Promise<ImportResponse> {

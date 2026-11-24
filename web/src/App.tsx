@@ -15,6 +15,7 @@ import {
   updateResumeBasics,
   startIntake,
   importResumePdf,
+  setCareerField,
 } from './api/resumeApi'
 import { AuthModal } from './components/auth'
 import { LandingScreen } from './components/landing'
@@ -277,6 +278,16 @@ function App() {
         localStorage.setItem('pendingClaimSessionId', targetSessionId)
         openAuth('Keep this resume and use voice')
       }
+    }
+  }
+
+  async function handleCareerField(field: string) {
+    try {
+      const data = await setCareerField(sessionIdRef.current, field)
+      handlePayloadUpdate(data.payload, data.version)
+      setStatus('Field saved. New and rewritten points will follow it.')
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : 'Could not save your field')
     }
   }
 
@@ -678,6 +689,7 @@ function App() {
       onMoveSection={handleMoveSection}
       onMoveItem={handleMoveItem}
       onToggleItem={handleToggleItem}
+      onCareerFieldChange={handleCareerField}
       onStartVoice={() => handleStartVoice()}
       onStopVoice={handleStopVoice}
       onSaveToAccount={handleSaveToAccount}

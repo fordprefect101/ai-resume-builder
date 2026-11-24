@@ -1,0 +1,53 @@
+{
+  "id": "teacher_results",
+  "profession": "teaching",
+  "hardCase": "really did lead",
+  "entry": {
+    "field": "teaching",
+    "section": "experience",
+    "title": "Mathematics Teacher",
+    "company": "Greenfield Public School"
+  },
+  "story": [
+    {
+      "id": "c1",
+      "source": "voice",
+      "text": "I teach maths to four sections of class 9. I led the department's switch to weekly practice tests before the board exams, I made the test papers myself. That year most of my class passed with first division."
+    }
+  ],
+  "mustCapture": [
+    {
+      "id": "k1",
+      "phrase": "I teach maths to four sections of class 9",
+      "kind": "scale",
+      "owner": "me"
+    },
+    {
+      "id": "k2",
+      "phrase": "I led the department's switch to weekly practice tests",
+      "kind": "action",
+      "owner": "me"
+    },
+    {
+      "id": "k3",
+      "phrase": "I made the test papers myself",
+      "kind": "action",
+      "owner": "me"
+    },
+    {
+      "id": "k4",
+      "phrase": "most of my class passed with first division",
+      "kind": "result",
+      "owner": "unclear"
+    }
+  ],
+  "mustNotClaim": [
+    "100%",
+    "all students",
+    "school-wide",
+    "topper"
+  ],
+  "missing": [
+    "how many students"
+  ]
+}

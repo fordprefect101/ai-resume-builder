@@ -1,0 +1,49 @@
+{
+  "id": "healthcare_team_rambling",
+  "profession": "healthcare",
+  "hardCase": "rambling product description",
+  "entry": {
+    "field": "healthcare",
+    "section": "experience",
+    "title": "Lab Technician",
+    "company": "CityCare Diagnostics"
+  },
+  "story": [
+    {
+      "id": "c1",
+      "source": "voice",
+      "text": "So the lab, it's a busy one, we do blood tests mostly, sometimes urine, and there's the home collection thing which is new. We moved the sample tracking from paper registers to the computer system, that was the whole team. My part was labelling, I set up the barcode labels so samples don't get mixed up."
+    }
+  ],
+  "mustCapture": [
+    {
+      "id": "k1",
+      "phrase": "we do blood tests mostly",
+      "kind": "context",
+      "owner": "team"
+    },
+    {
+      "id": "k2",
+      "phrase": "We moved the sample tracking from paper registers to the computer system",
+      "kind": "action",
+      "owner": "team"
+    },
+    {
+      "id": "k3",
+      "phrase": "I set up the barcode labels so samples don't get mixed up",
+      "kind": "action",
+      "owner": "me"
+    }
+  ],
+  "mustNotClaim": [
+    "led",
+    "%",
+    "error-free",
+    "1000",
+    "AI"
+  ],
+  "missing": [
+    "how many samples a day",
+    "what changed after the move"
+  ]
+}

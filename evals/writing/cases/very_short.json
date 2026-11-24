@@ -2,7 +2,7 @@
   "id": "very_short",
   "profession": "tech",
   "hardCase": "very short answer",
-  "entry": { "section": "projects", "title": "API project" },
+  "entry": { "field": "tech", "section": "projects", "title": "API project" },
   "story": [
     { "id": "c1", "source": "typed", "text": "Built a REST API in Django." }
   ],

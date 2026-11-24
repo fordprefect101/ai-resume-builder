@@ -1,0 +1,54 @@
+{
+  "id": "accountant_tools",
+  "profession": "finance",
+  "hardCase": "tools by nickname",
+  "entry": {
+    "field": "finance",
+    "section": "experience",
+    "title": "Senior Accountant",
+    "company": "Sundar Traders"
+  },
+  "story": [
+    {
+      "id": "c1",
+      "source": "voice",
+      "text": "I do the GST filings for our three branches and keep the books in Tally. Month end closing used to take like ten days, I got it to six by making a checklist in Excel for the branch people."
+    }
+  ],
+  "mustCapture": [
+    {
+      "id": "k1",
+      "phrase": "I do the GST filings for our three branches",
+      "kind": "action",
+      "owner": "me"
+    },
+    {
+      "id": "k2",
+      "phrase": "keep the books in Tally",
+      "kind": "tool",
+      "owner": "me"
+    },
+    {
+      "id": "k3",
+      "phrase": "Month end closing used to take like ten days, I got it to six",
+      "kind": "result",
+      "owner": "me"
+    },
+    {
+      "id": "k4",
+      "phrase": "making a checklist in Excel",
+      "kind": "tool",
+      "owner": "me"
+    }
+  ],
+  "mustNotClaim": [
+    "SAP",
+    "40%",
+    "led",
+    "team",
+    "crore"
+  ],
+  "missing": [
+    "how many entries or invoices a month"
+  ]
+}

@@ -2,7 +2,7 @@
   "id": "lots_of_numbers",
   "profession": "tech",
   "hardCase": "lots of numbers",
-  "entry": { "section": "experience", "title": "Backend Engineer", "company": "Kestrel Retail" },
+  "entry": { "field": "tech", "section": "experience", "title": "Backend Engineer", "company": "Kestrel Retail" },
   "story": [
     {
       "id": "c1",

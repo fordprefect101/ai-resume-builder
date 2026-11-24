@@ -6,6 +6,7 @@ import urllib.request
 from dotenv import load_dotenv
 
 from byok import api_key, redact
+from writing.analyst import FIELDS
 from chat_tools import voice_tools_for_payload
 from context_selector import resume_context_summary
 from story_chunks import open_follow_ups
@@ -55,6 +56,7 @@ def create_realtime_client_secret(payload: dict) -> dict:
         raise RuntimeError("OPENAI_API_KEY is not set")
 
     intake_mode = is_intake_in_progress(payload)
+    field_label = FIELDS.get(payload.get("careerField") or "general", FIELDS["general"])
     summary = resume_context_summary(payload)
     context = intake_context(payload)
     if intake_mode:
@@ -64,12 +66,17 @@ def create_realtime_client_secret(payload: dict) -> dict:
             f"INTAKE CONTEXT: {json.dumps(context)}. "
             f"RESUME SUMMARY: {json.dumps(summary)}. "
             "Ask exactly one question at a time. Do not collect or change personal "
-            "basics (name, email, phone, location, LinkedIn, GitHub); those are already "
+            "basics (name, email, phone, location, profile links); those are already "
             "confirmed in the app. Start with skills. "
+            f"The person's field is: {field_label}. Ask questions that fit how people "
+            "in that field describe their work, and never assume they work in tech. "
             "Infer the user's background from their answers and ask relevant skills. "
             "Never ask for a password, token, or other credential. "
             "After skills, address experience, projects, education, and "
-            "achievements. For each item, gather every intake field one at a time. "
+            "achievements. If they mention certifications or licences, volunteering, "
+            "publications or languages, save those in their own sections with add_item; "
+            "these are optional, so never insist on them. "
+            "For each item, gather every intake field one at a time. "
             "Keep gathering bullets until the user says they are done. Confirm every "
             "blank optional field before calling add_item, and call add_item once per item. "
             "When the user describes a distinct piece of work done inside a job, save it "
@@ -92,7 +99,7 @@ def create_realtime_client_secret(payload: dict) -> dict:
             "mutation. Use exact section keys and ids from that result. If candidates "
             "are ambiguous, ask which one they mean instead of guessing. "
             "Use tools for all resume mutations except personal details. "
-            "Never edit name, email, phone, location, LinkedIn, or GitHub. "
+            "Never edit name, email, phone, location or profile links. "
             "When adding an item, interview one field at a time and do not invent facts. "
             "If reordering sections, call reorder_sections with the full sectionOrder. "
             "If reordering items inside a section, call reorder_items with that "

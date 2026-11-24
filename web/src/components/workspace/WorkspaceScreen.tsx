@@ -3,6 +3,7 @@ import type { AuthUser } from '../../api/authApi'
 import type { BasicsInput, ResumePayload } from '../../types/resume'
 import { ResumeEditor, ResumePreview, type RewriteControls } from '../resume'
 import { AI_DATA_NOTICE } from '../AiDataNotice'
+import { CAREER_FIELDS } from '../../api/resumeApi'
 import { IntelligencePanel } from '../intelligence'
 import { VoiceOrb, type VoiceMood } from '../voice'
 
@@ -25,6 +26,7 @@ type Props = {
   onMoveSection: (section: string, direction: -1 | 1) => void
   onMoveItem: (section: string, itemId: string, direction: -1 | 1) => void
   onToggleItem: (section: string, itemId: string, included: boolean) => void
+  onCareerFieldChange: (field: string) => void
   onStartVoice: () => void
   onStopVoice: () => void
   onSaveToAccount: () => void
@@ -61,6 +63,7 @@ export function WorkspaceScreen({
   onMoveSection,
   onMoveItem,
   onToggleItem,
+  onCareerFieldChange,
   onStartVoice,
   onStopVoice,
   onSaveToAccount,
@@ -130,6 +133,22 @@ export function WorkspaceScreen({
 
       <div className="builder-status" role="status">
         <span>{status || 'Your changes stay with this resume as you go.'}</span>
+      </div>
+      <div className="builder-status career-field">
+        <label>
+          <span>Your field</span>
+          <select
+            value={payload.careerField ?? 'general'}
+            onChange={(event) => onCareerFieldChange(event.target.value)}
+          >
+            {CAREER_FIELDS.map((field) => (
+              <option key={field.id} value={field.id}>
+                {field.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <small>New points are written the way your field expects.</small>
       </div>
       <div className="builder-status">
         <small>{AI_DATA_NOTICE}</small>

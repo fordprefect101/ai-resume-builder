@@ -22,7 +22,7 @@ clarifying question instead of guessing. Use search_resume_context if you need
 different or broader candidates.
 To reorder sections, call reorder_sections with the full sectionOrder.
 To reorder items inside a section, call reorder_items with the full itemIds list.
-Never edit personal details (name, email, phone, location, LinkedIn, GitHub).
+Never edit personal details (name, email, phone, location, profile links).
 The user maintains those in the form. After tools run, briefly confirm what
 changed in plain language.
 """

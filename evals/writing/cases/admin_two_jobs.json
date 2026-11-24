@@ -1,0 +1,49 @@
+{
+  "id": "admin_two_jobs",
+  "profession": "finance",
+  "hardCase": "two projects mixed",
+  "entry": {
+    "field": "finance",
+    "section": "experience",
+    "title": "Office Administrator",
+    "company": "Kapoor & Co"
+  },
+  "story": [
+    {
+      "id": "c1",
+      "source": "voice",
+      "text": "Two main things. One, I set up the new filing system for client records, everything is in labelled folders on the shared drive now. Two, separately, I handled the travel bookings for the partners, flights and hotels."
+    }
+  ],
+  "mustCapture": [
+    {
+      "id": "k1",
+      "phrase": "I set up the new filing system for client records",
+      "kind": "action",
+      "owner": "me"
+    },
+    {
+      "id": "k2",
+      "phrase": "everything is in labelled folders on the shared drive now",
+      "kind": "result",
+      "owner": "unclear"
+    },
+    {
+      "id": "k3",
+      "phrase": "I handled the travel bookings for the partners",
+      "kind": "action",
+      "owner": "me"
+    }
+  ],
+  "mustNotClaim": [
+    "led",
+    "%",
+    "saved",
+    "budget",
+    "SAP"
+  ],
+  "missing": [
+    "how many clients or records",
+    "how often travel was booked"
+  ]
+}

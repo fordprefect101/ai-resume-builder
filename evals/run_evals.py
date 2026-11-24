@@ -2167,6 +2167,17 @@ def test_trace_needs_resume_access() -> bool:
     return ok
 
 
+def test_career_fields_match() -> bool:
+    """The website offers exactly the fields the writing team has guides for."""
+    from writing import analyst
+
+    web = (ROOT / "web" / "src" / "api" / "resumeApi.ts").read_text()
+    offered = re.findall(r"\{ id: '([a-z]+)', label: '([^']+)' \}", web)
+    ok = offered == list(analyst.FIELDS.items())
+    print(f"career_fields_match: {'PASS' if ok else 'FAIL'} (website={offered}, server={list(analyst.FIELDS.items())})")
+    return ok
+
+
 def test_daily_limits() -> bool:
     """Counting, the limit, the reset, and that every paid endpoint goes through the counter."""
     from datetime import datetime, timezone
@@ -3568,6 +3579,8 @@ def test_writing_cases_valid() -> bool:
                 problems.append(f"{cid}: missing {key}")
         if cid in ids:
             problems.append(f"{cid}: duplicate id")
+        if (case.get("entry") or {}).get("field") != case.get("profession"):
+            problems.append(f"{cid}: entry.field does not match profession")
         ids.add(cid)
         covered.add(case.get("hardCase", ""))
         chunks = case.get("story") or []
@@ -3650,10 +3663,11 @@ def test_analyst() -> bool:
     }
 
     # --- which guide, and what the model is shown ---
-    expect("engineer gets tech", analyst.pick_guide({"title": "Backend Engineer"}), "tech")
-    expect("project gets tech", analyst.pick_guide({"section": "projects", "title": "My thing"}), "tech")
-    expect("manager gets general", analyst.pick_guide({"title": "Marketing Manager"}), "general")
+    expect("the picked field decides", analyst.pick_guide({"field": "healthcare", "title": "Backend Engineer"}), "healthcare")
+    expect("no guessing from the title", analyst.pick_guide({"title": "Backend Engineer"}), "general")
+    expect("an unknown field gets general", analyst.pick_guide({"field": "astronaut"}), "general")
     expect("nothing known gets general", analyst.pick_guide({}), "general")
+    expect("every field has a guide", sorted(analyst.GUIDES), sorted(analyst.FIELDS))
     case = cases["rambling_product"]
     messages = analyst.build_messages(case["story"], case["entry"], "tech")
     expect("system holds the instructions and the guide",
@@ -3692,7 +3706,7 @@ def test_analyst() -> bool:
             "missing": ["How many salons?", "What was the result?", "A third question", "  "],
         }
         Script.replies = [mixed]
-        analysis = analyst.analyse(case["story"], case["entry"])
+        analysis = analyst.analyse(case["story"], {**case["entry"], "field": "tech"})
         expect("reply accepted", analysis.ok, True)
         expect("invented quote dropped", [d["reason"] for d in analysis.dropped if d["fact"]["content"] == "Served 5000 salons"], ["quote is not in the story"])
         expect("duplicate dropped", "duplicate fact" in [d["reason"] for d in analysis.dropped], True)
@@ -3795,7 +3809,7 @@ def test_writer() -> bool:
         # --- what the model is shown ---
         Script.replies, Script.seen = [{"points": [point("Built the booking page in React", "gt_k1")]}], []
         shown_facts = [{**booking_facts[0], "content": "Built the booking page in React", "quote": "WORDS ONLY IN THE QUOTE"}]
-        writer.write(shown_facts, booking["entry"])
+        writer.write(shown_facts, {**booking["entry"], "field": "tech"})
         user = Script.seen[0][1]["content"]
         expect("fact id, kind, owner and content shown", "[gt_k1] (action, owner: me) Built the booking page in React" in user, True)
         expect("quotes are not shown", "WORDS ONLY IN THE QUOTE" in user, False)
@@ -4726,6 +4740,7 @@ def main() -> int:
         test_pdf_import_in_parts,
         test_pdf_instant_import,
         test_trace_needs_resume_access,
+        test_career_fields_match,
         test_own_key,
         test_example_record_is_current,
         test_env_example_lists_settings,

@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 from pypdf import PdfReader
 
 from pdf_layout import has_two_columns, parse_entries, read_rows, split_by_headings
-from section_registry import BUILTIN_SECTION_ORDER, SECTION_REGISTRY
+from section_registry import BUILTIN_SECTION_ORDER, CORE_SECTIONS, SECTION_REGISTRY
 
 load_dotenv()
 
@@ -101,6 +101,14 @@ def _ensure_item_ids(items: list, prefix: str, name_keys: tuple[str, ...]) -> li
     return out
 
 
+# section -> (id prefix, fields that name an entry), for every built-in section.
+_ID_RULES = {
+    section: (meta["idPrefix"].rstrip("_"), tuple(meta["labelFields"]))
+    for section, meta in SECTION_REGISTRY.items()
+}
+_ID_RULES["education"] = ("edu", ("institution", "degree"))  # keeps ids made before
+
+
 def normalize_imported_payload(data: dict) -> dict:
     inventory_in = data.get("inventory") if isinstance(data.get("inventory"), dict) else data
     if not isinstance(inventory_in, dict):
@@ -121,37 +129,15 @@ def normalize_imported_payload(data: dict) -> dict:
         items = inventory_in.get(section) or data.get(section) or []
         return items if isinstance(items, list) else []
 
-    experience = _ensure_item_ids(
-        section_items("experience"),
-        "exp",
-        ("company", "title"),
-    )
-    projects = _ensure_item_ids(
-        section_items("projects"),
-        "proj",
-        ("name",),
-    )
-    education = _ensure_item_ids(
-        section_items("education"),
-        "edu",
-        ("institution", "degree"),
-    )
-    achievements = _ensure_item_ids(
-        section_items("achievements"),
-        "ach",
-        ("title",),
-    )
+    item_map = {
+        section: _ensure_item_ids(section_items(section), *_ID_RULES[section])
+        for section in BUILTIN_SECTION_ORDER
+    }
 
     skills = inventory_in.get("skills") or data.get("skills") or []
     if not isinstance(skills, list):
         skills = []
 
-    item_map = {
-        "experience": experience,
-        "projects": projects,
-        "education": education,
-        "achievements": achievements,
-    }
     sections = {
         section: {
             "title": (
@@ -199,7 +185,7 @@ def normalize_imported_payload(data: dict) -> dict:
             "skillsConfirmed": True,
             "confirmedSkippedSections": [
                 section
-                for section in BUILTIN_SECTION_ORDER
+                for section in CORE_SECTIONS
                 if not item_map[section]
             ],
             "source": "pdf",
@@ -269,6 +255,21 @@ MIN_CAPTURED = 0.9
 INSTANT_MIN_CAPTURED = 0.95
 
 _HEADINGS = {
+    "clinical experience": "experience", "teaching experience": "experience",
+    "sales experience": "experience", "internship experience": "experience",
+    "employment history": "experience", "work experience & internships": "experience",
+    "awards & recognition": "achievements", "key achievements": "achievements",
+    "honours & awards": "achievements", "honors & awards": "achievements",
+    "licenses": "certifications", "licences": "certifications",
+    "licenses & certifications": "certifications", "licences & certifications": "certifications",
+    "certifications & licenses": "certifications", "certifications & licences": "certifications",
+    "certifications and licenses": "certifications", "certifications and licences": "certifications",
+    "professional certifications": "certifications", "training & certifications": "certifications",
+    "volunteering": "volunteering", "volunteer experience": "volunteering",
+    "volunteer work": "volunteering", "community service": "volunteering",
+    "community involvement": "volunteering", "social work": "volunteering",
+    "research & publications": "publications", "papers": "publications",
+    "languages": "languages", "language skills": "languages", "languages known": "languages",
     "career overview": "summary", "career summary": "summary", "career objective": "summary",
     "career history": "experience", "professional background": "experience",
     "relevant experience": "experience", "industry experience": "experience",
@@ -287,30 +288,46 @@ _HEADINGS = {
     "skills": "skills", "technical skills": "skills", "core skills": "skills",
     "key skills": "skills", "skills & tools": "skills", "skills and tools": "skills",
     "achievements": "achievements", "awards": "achievements", "honors": "achievements",
-    "honours": "achievements", "certifications": "achievements", "certification": "achievements",
-    "publications": "achievements", "awards & achievements": "achievements",
+    "honours": "achievements", "certifications": "certifications", "certification": "certifications",
+    "publications": "publications", "awards & achievements": "achievements",
     "achievements & awards": "achievements", "leadership": "achievements",
     "extracurriculars": "achievements", "extracurricular activities": "achievements",
 }
 _SECTION_FIELDS = {
+    "certifications": "title, issuer, date",
+    "volunteering": "organization, role, location, startDate, endDate, bullets[]",
+    "publications": "title, venue, authors, date, url",
+    "languages": "title, level",
     "experience": "company, title, location, startDate, endDate, bullets[]",
     "projects": "name, description, technologies[], bullets[], url",
     "education": "institution, degree, location, startDate, endDate, details[]",
     "achievements": "title, date, description",
 }
 _HEADER_FIELDS = {
+    "certifications": "title, issuer, date",
+    "volunteering": "organization, role, location, startDate, endDate",
+    "publications": "title, venue, authors, date, url",
+    "languages": "title, level",
     "experience": "company, title, location, startDate, endDate",
     "projects": "name, description, technologies[], url",
     "education": "institution, degree, location, startDate, endDate",
     "achievements": "title, date",
 }
 _LIST_FIELD = {
+    "certifications": "description",
+    "volunteering": "bullets",
+    "publications": "description",
+    "languages": "description",
     "experience": "bullets",
     "projects": "bullets",
     "education": "details",
     "achievements": "description",
 }
 _REVIEW_FIELD = {
+    "certifications": ("title", None),
+    "volunteering": ("organization", "bullets"),
+    "publications": ("title", None),
+    "languages": ("title", None),
     "experience": ("company", "bullets"),
     "projects": ("name", "bullets"),
     "education": ("institution", "details"),
@@ -657,12 +674,7 @@ def merge_review_sections(latest: dict, results: dict) -> dict:
     from claims import section_has_points, set_item_points
     from facts import sync_facts_from_item
 
-    prefixes = {
-        "experience": ("exp", ("company", "title")),
-        "projects": ("proj", ("name",)),
-        "education": ("edu", ("institution", "degree")),
-        "achievements": ("ach", ("title",)),
-    }
+    prefixes = _ID_RULES
     out = json.loads(json.dumps(latest))
     for section, result in results.items():
         name_field, list_field = _REVIEW_FIELD[section]

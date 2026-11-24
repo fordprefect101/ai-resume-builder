@@ -2,7 +2,7 @@
   "id": "no_numbers",
   "profession": "tech",
   "hardCase": "no numbers",
-  "entry": { "section": "experience", "title": "Data Engineer", "company": "Ferrous Works" },
+  "entry": { "field": "tech", "section": "experience", "title": "Data Engineer", "company": "Ferrous Works" },
   "story": [
     {
       "id": "c1",

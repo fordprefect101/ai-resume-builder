@@ -2,7 +2,7 @@
   "id": "imperfect_english",
   "profession": "tech",
   "hardCase": "imperfect English",
-  "entry": { "section": "experience", "title": "Backend Developer", "company": "Meridian Pay" },
+  "entry": { "field": "tech", "section": "experience", "title": "Backend Developer", "company": "Meridian Pay" },
   "story": [
     {
       "id": "c1",

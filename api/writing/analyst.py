@@ -18,18 +18,22 @@ from writing import models, rules
 
 HERE = Path(__file__).parent
 PROMPT = (HERE / "prompts" / "analyst.md").read_text()
-GUIDES = {name: (HERE / "guides" / f"{name}.md").read_text() for name in ("tech", "general")}
+# The fields a person can pick for their resume, in the order the website shows them.
+# Each has a guide in guides/<id>.md. The person picks; the app never guesses.
+FIELDS = {
+    "general": "Any other field",
+    "student": "Student or fresher",
+    "tech": "Software and IT",
+    "sales": "Sales, marketing and business",
+    "healthcare": "Healthcare",
+    "teaching": "Teaching and education",
+    "finance": "Finance, accounting and admin",
+}
+GUIDES = {name: (HERE / "guides" / f"{name}.md").read_text() for name in FIELDS}
 PROMPT_VERSION = hashlib.sha1(
     (PROMPT + "".join(GUIDES[n] for n in sorted(GUIDES))).encode()
 ).hexdigest()[:8]
 MAX_QUESTIONS = 2
-
-_TECH_WORDS = (
-    "engineer", "developer", "software", "devops", "data", "backend", "back-end",
-    "frontend", "front-end", "full-stack", "fullstack", "programmer", "sre", "machine learning",
-    "ml ", "qa ", "architect", "mobile", "web", "cloud", "security", "platform", "tech lead",
-)
-
 
 class FactOut(BaseModel):
     content: str
@@ -57,11 +61,9 @@ class Analysis:
 
 
 def pick_guide(entry: dict) -> str:
-    """Tech or general know-how, by simple keyword match. No AI."""
-    title = f"{entry.get('title', '')} {entry.get('company', '')} ".lower()
-    if entry.get("section") == "projects" or any(word in title for word in _TECH_WORDS):
-        return "tech"
-    return "general"
+    """The guide for the field the person picked for their resume; general when none."""
+    field = entry.get("field")
+    return field if field in GUIDES else "general"
 
 
 def build_messages(story: list[dict], entry: dict, guide: str) -> list[dict]:

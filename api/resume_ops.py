@@ -12,6 +12,7 @@ from contact.shape import (
 )
 from section_registry import (
     BUILTIN_SECTION_ORDER,
+    CORE_SECTIONS,
     format_unknown_section,
     get_section_profile,
 )
@@ -215,7 +216,7 @@ def complete_intake(
     sections = _sections(payload)
     unresolved = [
         section
-        for section in BUILTIN_SECTION_ORDER
+        for section in CORE_SECTIONS
         if not (sections.get(section) or {}).get("items") and section not in skipped
     ]
     if unresolved:
@@ -226,7 +227,7 @@ def complete_intake(
 
     intake["status"] = "complete"
     intake["confirmedSkippedSections"] = sorted(
-        section for section in skipped if section in BUILTIN_SECTION_ORDER
+        section for section in skipped if section in CORE_SECTIONS
     )
     return {**payload, "intake": intake}
 

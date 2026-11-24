@@ -1,0 +1,49 @@
+{
+  "id": "marketing_hedged",
+  "profession": "sales",
+  "hardCase": "no numbers",
+  "entry": {
+    "field": "sales",
+    "section": "experience",
+    "title": "Marketing Executive",
+    "company": "Leaf & Co"
+  },
+  "story": [
+    {
+      "id": "c1",
+      "source": "voice",
+      "text": "We ran the Diwali email campaign, I wrote most of the emails. People replied a lot more than usual, the owner was really happy with it."
+    }
+  ],
+  "mustCapture": [
+    {
+      "id": "k1",
+      "phrase": "We ran the Diwali email campaign",
+      "kind": "action",
+      "owner": "team"
+    },
+    {
+      "id": "k2",
+      "phrase": "I wrote most of the emails",
+      "kind": "action",
+      "owner": "me"
+    },
+    {
+      "id": "k3",
+      "phrase": "People replied a lot more than usual",
+      "kind": "result",
+      "owner": "unclear"
+    }
+  ],
+  "mustNotClaim": [
+    "%",
+    "doubled",
+    "led",
+    "revenue",
+    "sales"
+  ],
+  "missing": [
+    "how many people the emails reached",
+    "what the replies led to"
+  ]
+}

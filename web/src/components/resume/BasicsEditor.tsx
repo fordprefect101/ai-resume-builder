@@ -154,7 +154,7 @@ export function BasicsEditor({
           />
         </label>
         <label>
-          LinkedIn
+          LinkedIn (optional)
           <input
             value={form.linkedin}
             placeholder="linkedin.com/in/you"
@@ -167,7 +167,7 @@ export function BasicsEditor({
           </span>
         </label>
         <label>
-          GitHub
+          GitHub (optional, for tech work)
           <input
             value={form.github}
             placeholder="username"
@@ -176,7 +176,7 @@ export function BasicsEditor({
           <Badge status={contact.status} field="github" hidden={form.github !== saved.github} />
         </label>
         <label>
-          Portfolio website
+          Portfolio or website (optional)
           <input
             value={form.portfolio}
             placeholder="yoursite.com"

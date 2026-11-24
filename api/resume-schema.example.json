@@ -213,6 +213,22 @@
             "status": "active"
           }
         ]
+      },
+      "certifications": {
+        "title": "Certifications and licences",
+        "items": []
+      },
+      "volunteering": {
+        "title": "Volunteering",
+        "items": []
+      },
+      "publications": {
+        "title": "Publications",
+        "items": []
+      },
+      "languages": {
+        "title": "Languages",
+        "items": []
       }
     }
   },
@@ -231,13 +247,21 @@
       ],
       "achievements": [
         "ach_1"
-      ]
+      ],
+      "certifications": [],
+      "volunteering": [],
+      "publications": [],
+      "languages": []
     },
     "sectionOrder": [
       "experience",
       "projects",
       "education",
-      "achievements"
+      "achievements",
+      "certifications",
+      "volunteering",
+      "publications",
+      "languages"
     ]
   },
   "facts": [],

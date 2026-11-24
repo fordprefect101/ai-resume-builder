@@ -2,7 +2,7 @@
   "id": "spoken_numbers",
   "profession": "tech",
   "hardCase": "numbers said in words",
-  "entry": { "section": "experience", "title": "Backend Developer", "company": "Quill Market" },
+  "entry": { "field": "tech", "section": "experience", "title": "Backend Developer", "company": "Quill Market" },
   "story": [
     {
       "id": "c1",

@@ -4,6 +4,7 @@ import hashlib
 
 from section_registry import (
     BUILTIN_SECTION_ORDER,
+    SECTION_REGISTRY,
     empty_included_ids,
     empty_sections_bag,
 )
@@ -30,7 +31,27 @@ def normalize_payload(payload: dict) -> dict:
         out = _ensure_intake_flags(payload)
     else:
         out = _ensure_intake_flags(_v2_to_v4(payload))
-    return _to_v5(ensure_facts(out))
+    return _to_v5(ensure_facts(_ensure_builtin_sections(out)))
+
+
+def _ensure_builtin_sections(payload: dict) -> dict:
+    """Older resumes get any built-in section added since, empty, at the end of the order."""
+    inventory = dict(payload.get("inventory") or {})
+    sections = dict(inventory.get("sections") or {})
+    resume = dict(payload.get("resume") or {})
+    included = dict(resume.get("includedIds") or {})
+    order = list(resume.get("sectionOrder") or [])
+    for key, meta in SECTION_REGISTRY.items():
+        if not isinstance(sections.get(key), dict):
+            sections[key] = {"title": meta["title"], "items": []}
+        if not isinstance(included.get(key), list):
+            included[key] = []
+        if key not in order:
+            order.append(key)
+    inventory["sections"] = sections
+    resume["includedIds"] = included
+    resume["sectionOrder"] = order
+    return {**payload, "inventory": inventory, "resume": resume}
 
 
 def legacy_story(section: str, item_id: str, texts: list[str]) -> list[dict]:

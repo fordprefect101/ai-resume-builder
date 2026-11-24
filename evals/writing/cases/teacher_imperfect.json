@@ -1,0 +1,48 @@
+{
+  "id": "teacher_imperfect",
+  "profession": "teaching",
+  "hardCase": "imperfect English",
+  "entry": {
+    "field": "teaching",
+    "section": "experience",
+    "title": "English Teacher",
+    "company": "Bright Minds Coaching"
+  },
+  "story": [
+    {
+      "id": "c1",
+      "source": "voice",
+      "text": "I am taking spoken English classes for the adults in evening batch. Before, students is shy to speak, so I start the group discussion every Friday. Now they are talking more confident."
+    }
+  ],
+  "mustCapture": [
+    {
+      "id": "k1",
+      "phrase": "I am taking spoken English classes for the adults in evening batch",
+      "kind": "action",
+      "owner": "me"
+    },
+    {
+      "id": "k2",
+      "phrase": "I start the group discussion every Friday",
+      "kind": "action",
+      "owner": "me"
+    },
+    {
+      "id": "k3",
+      "phrase": "Now they are talking more confident",
+      "kind": "result",
+      "owner": "unclear"
+    }
+  ],
+  "mustNotClaim": [
+    "%",
+    "led",
+    "50",
+    "IELTS",
+    "certified"
+  ],
+  "missing": [
+    "how many students in the batch"
+  ]
+}

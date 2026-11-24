@@ -2,7 +2,7 @@
   "id": "we_versus_i_team",
   "profession": "tech",
   "hardCase": "we versus I",
-  "entry": { "section": "experience", "title": "Mobile Developer", "company": "Tanager Health" },
+  "entry": { "field": "tech", "section": "experience", "title": "Mobile Developer", "company": "Tanager Health" },
   "story": [
     {
       "id": "c1",

@@ -1,0 +1,42 @@
+{
+  "id": "student_internship_short",
+  "profession": "student",
+  "hardCase": "very short answer",
+  "entry": {
+    "field": "student",
+    "section": "experience",
+    "title": "Marketing Intern",
+    "company": "Sunrise Foods"
+  },
+  "story": [
+    {
+      "id": "c1",
+      "source": "typed",
+      "text": "Two month internship, I handled their Instagram posts."
+    }
+  ],
+  "mustCapture": [
+    {
+      "id": "k1",
+      "phrase": "Two month internship",
+      "kind": "context",
+      "owner": "me"
+    },
+    {
+      "id": "k2",
+      "phrase": "I handled their Instagram posts",
+      "kind": "action",
+      "owner": "me"
+    }
+  ],
+  "mustNotClaim": [
+    "followers",
+    "%",
+    "grew",
+    "led",
+    "campaign"
+  ],
+  "missing": [
+    "what changed because of the posts"
+  ]
+}

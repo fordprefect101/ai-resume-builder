@@ -42,6 +42,7 @@ from contact import lookups as contact_lookups
 from contact import project_links
 from contact import status as contact_status
 from traces import get_trace, log_trace
+from writing import analyst as writing_analyst
 from writing import pipeline as writing_pipeline
 from writing import records as writing_records
 from writing import store as writing_store
@@ -639,6 +640,39 @@ def recheck_contact_details(
     return {"started": True}
 
 
+class CareerFieldBody(BaseModel):
+    field: str
+
+
+@app.get("/career-fields")
+def career_fields():
+    """The fields a person can pick, so the writing team uses the right know-how."""
+    return {"fields": [{"id": key, "label": label} for key, label in writing_analyst.FIELDS.items()]}
+
+
+@app.patch("/resume/{session_id}/career-field")
+def set_career_field(session_id: str, body: CareerFieldBody, request: Request):
+    """Save the field the person picked. It changes how new points are written, nothing else."""
+    if body.field not in writing_analyst.FIELDS:
+        raise HTTPException(status_code=400, detail="Unknown field")
+    with psycopg.connect(DATABASE_URL) as conn:
+        with conn.cursor() as cur:
+            row = load_snapshot(cur, session_id, get_current_user(request))
+            previous = normalize_payload(row[1])
+            if previous.get("careerField") == body.field:
+                return {"sessionId": row[0], "payload": previous, "version": row[2]}
+            saved = _save_payload(
+                cur,
+                session_id,
+                previous,
+                {**previous, "careerField": body.field},
+                operations=[{"type": "TOOL", "tool": "set_career_field", "field": body.field}],
+                summary=f"Field set to {writing_analyst.FIELDS[body.field]}",
+            )
+        conn.commit()
+    return {"sessionId": saved[0], "payload": saved[1], "version": saved[2]}
+
+
 @app.get("/resume/{session_id}/contact-status")
 def get_contact_status(session_id: str, request: Request):
     with psycopg.connect(DATABASE_URL) as conn:
@@ -767,6 +801,7 @@ def rewrite_entry(session_id: str, body: RewriteBody, request: Request):
                 )
 
     entry = writing_store.entry_for(item, level, body.section)
+    entry["field"] = payload.get("careerField") or "general"
     charge(request, user, "rewrite", session_id)
     result = writing_pipeline.run_pipeline(story, entry)
     if result.stage == "guard":  # refused before any model was called: nothing to record

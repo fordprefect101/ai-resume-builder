@@ -336,6 +336,12 @@ function itemLabel(section: string, item: ResumeItem): string {
   if (section === 'education') {
     return [item.degree, item.institution].filter(Boolean).join(' · ')
   }
+  if (section === 'volunteering') {
+    return [item.role, item.organization].filter(Boolean).join(' at ') || 'Untitled role'
+  }
+  if (section === 'languages') {
+    return [item.title, item.level].filter(Boolean).join(' · ') || 'Untitled language'
+  }
   return String(item.title || item.name || 'Untitled item')
 }
 

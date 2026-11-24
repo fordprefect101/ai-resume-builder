@@ -2,7 +2,7 @@
   "id": "rambling_product",
   "profession": "tech",
   "hardCase": "rambling product description",
-  "entry": { "section": "experience", "title": "Full-stack Developer", "company": "BookNook" },
+  "entry": { "field": "tech", "section": "experience", "title": "Full-stack Developer", "company": "BookNook" },
   "story": [
     {
       "id": "c1",

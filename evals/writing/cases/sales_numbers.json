@@ -1,0 +1,52 @@
+{
+  "id": "sales_numbers",
+  "profession": "sales",
+  "hardCase": "lots of numbers",
+  "entry": {
+    "field": "sales",
+    "section": "experience",
+    "title": "Area Sales Manager",
+    "company": "Brightline Appliances"
+  },
+  "story": [
+    {
+      "id": "c1",
+      "source": "voice",
+      "text": "I look after about 40 dealers in two districts. Last year my target was 6 crore and I closed the year at 6.8 crore. I also signed 9 new dealers, mostly in the smaller towns."
+    }
+  ],
+  "mustCapture": [
+    {
+      "id": "k1",
+      "phrase": "I look after about 40 dealers in two districts",
+      "kind": "scale",
+      "owner": "me"
+    },
+    {
+      "id": "k2",
+      "phrase": "my target was 6 crore",
+      "kind": "context",
+      "owner": "me"
+    },
+    {
+      "id": "k3",
+      "phrase": "I closed the year at 6.8 crore",
+      "kind": "result",
+      "owner": "me"
+    },
+    {
+      "id": "k4",
+      "phrase": "I also signed 9 new dealers",
+      "kind": "result",
+      "owner": "me"
+    }
+  ],
+  "mustNotClaim": [
+    "113%",
+    "led",
+    "team",
+    "10 crore",
+    "national"
+  ],
+  "missing": []
+}

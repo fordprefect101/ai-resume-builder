@@ -2,7 +2,7 @@
   "id": "tool_nicknames",
   "profession": "tech",
   "hardCase": "tools by nickname",
-  "entry": { "section": "experience", "title": "DevOps Engineer", "company": "Basalt Cloud" },
+  "entry": { "field": "tech", "section": "experience", "title": "DevOps Engineer", "company": "Basalt Cloud" },
   "story": [
     {
       "id": "c1",

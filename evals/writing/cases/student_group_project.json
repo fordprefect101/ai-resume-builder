@@ -1,0 +1,59 @@
+{
+  "id": "student_group_project",
+  "profession": "student",
+  "hardCase": "we versus I",
+  "entry": {
+    "field": "student",
+    "section": "projects",
+    "name": "Market survey project"
+  },
+  "story": [
+    {
+      "id": "c1",
+      "source": "voice",
+      "text": "For our final year project four of us surveyed shopkeepers in the old market about digital payments. I made the questionnaire and I did the analysis in Excel. We got around 120 responses. Our project was picked for the college showcase."
+    }
+  ],
+  "mustCapture": [
+    {
+      "id": "k1",
+      "phrase": "four of us surveyed shopkeepers in the old market about digital payments",
+      "kind": "action",
+      "owner": "team"
+    },
+    {
+      "id": "k2",
+      "phrase": "I made the questionnaire",
+      "kind": "action",
+      "owner": "me"
+    },
+    {
+      "id": "k3",
+      "phrase": "I did the analysis in Excel",
+      "kind": "tool",
+      "owner": "me"
+    },
+    {
+      "id": "k4",
+      "phrase": "around 120 responses",
+      "kind": "scale",
+      "owner": "team"
+    },
+    {
+      "id": "k5",
+      "phrase": "Our project was picked for the college showcase",
+      "kind": "result",
+      "owner": "team"
+    }
+  ],
+  "mustNotClaim": [
+    "led",
+    "first prize",
+    "500",
+    "SPSS",
+    "%"
+  ],
+  "missing": [
+    "what the survey found"
+  ]
+}

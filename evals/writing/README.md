@@ -8,7 +8,7 @@ real failure) over time; do not tune prompts only to these.
 
 | Field | Meaning |
 |-------|---------|
-| `id`, `profession`, `hardCase` | Name, profession (`tech` for now) and which hard case it covers |
+| `id`, `profession`, `hardCase` | Name, profession (the field guide the story uses; `entry.field` must match) and which hard case it covers |
 | `entry` | The job or project the story is about. Its company and title may appear in a point without a fact |
 | `story` | Chunks of what the person said: `{ id, source, text }`, source one of `voice`, `typed`, `followup`, `imported` |
 | `mustCapture` | Phrases a good analyst must turn into facts. Each `phrase` appears word for word in the story; `kind` and `owner` are the labels a good fact would carry. `project` (optional) says which project a phrase belongs to |

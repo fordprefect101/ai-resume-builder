@@ -2,7 +2,7 @@
   "id": "led_legitimately",
   "profession": "tech",
   "hardCase": "really did lead",
-  "entry": { "section": "experience", "title": "Tech Lead", "company": "Orchard Support" },
+  "entry": { "field": "tech", "section": "experience", "title": "Tech Lead", "company": "Orchard Support" },
   "story": [
     {
       "id": "c1",

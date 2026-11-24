@@ -136,10 +136,19 @@ function ResumeItemView({
     )
   }
 
+  // Certifications, volunteering, publications and any custom section.
   return (
     <article className="resume-item">
       <ItemHeader
-        primary={text(item.title) || text(item.name)}
+        primary={text(item.role) || text(item.title) || text(item.name)}
+        secondary={[
+          text(item.organization),
+          text(item.issuer),
+          text(item.venue),
+          text(item.authors),
+        ]
+          .filter(Boolean)
+          .join(' · ')}
         meta={text(item.date) || dateRange(item)}
       />
       {text(item.description) && <p>{text(item.description)}</p>}
@@ -196,6 +205,21 @@ export function ResumePreview({ payload, variantId = null }: Props) {
         const visible = new Set(includedIds[sectionKey] ?? [])
         const items = section.items.filter((item) => visible.has(item.id))
         if (items.length === 0) return null
+
+        if (sectionKey === 'languages') {
+          return (
+            <section className="resume-section" key={sectionKey}>
+              <h2>{section.title}</h2>
+              <p>
+                {items
+                  .map((item) =>
+                    text(item.level) ? `${text(item.title)} (${text(item.level)})` : text(item.title)
+                  )
+                  .join(' · ')}
+              </p>
+            </section>
+          )
+        }
 
         return (
           <section className="resume-section" key={sectionKey}>
