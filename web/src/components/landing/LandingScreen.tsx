@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
+import { useRef, type ChangeEvent, type ReactNode } from 'react'
 import type { AuthUser } from '../../api/authApi'
+import { AI_DATA_NOTICE } from '../AiDataNotice'
 import { VoiceOrb } from '../voice'
 
 type Props = {
@@ -9,6 +10,8 @@ type Props = {
   onOpenAuth: () => void
   onOpenSaved: () => void
   onVoiceStart: () => void
+  onImportPdf: (file: File) => void
+  importing: boolean
   authModal: ReactNode
 }
 
@@ -19,9 +22,18 @@ export function LandingScreen({
   onOpenAuth,
   onOpenSaved,
   onVoiceStart,
+  onImportPdf,
+  importing,
   authModal,
 }: Props) {
   const hasSaved = Boolean(user?.resumeSessionId)
+  const fileInput = useRef<HTMLInputElement>(null)
+
+  function handleFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = '' // lets the same file be chosen again
+    if (file) onImportPdf(file)
+  }
 
   return (
     <main className="intake-landing">
@@ -57,7 +69,7 @@ export function LandingScreen({
             </div>
           </div>
 
-          <div className={hasSaved ? 'intake-actions with-saved' : 'intake-actions'}>
+          <div className="intake-actions with-saved">
             {hasSaved ? (
               <>
                 <button
@@ -78,20 +90,40 @@ export function LandingScreen({
                 </button>
               </>
             ) : (
-              <button
-                className="intake-option primary"
-                type="button"
-                onClick={onVoiceStart}
-              >
-                <strong>Start with your voice</strong>
-                <span>Answer one question at a time</span>
-              </button>
+              <>
+                <button
+                  className="intake-option primary"
+                  type="button"
+                  onClick={onVoiceStart}
+                >
+                  <strong>Start with your voice</strong>
+                  <span>Answer one question at a time</span>
+                </button>
+                <button
+                  className="intake-option"
+                  type="button"
+                  disabled={importing}
+                  onClick={() => fileInput.current?.click()}
+                >
+                  <strong>{importing ? 'Reading your resume…' : 'Upload your resume'}</strong>
+                  <span>Start from a PDF you already have</span>
+                </button>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  aria-label="Upload your resume as a PDF"
+                  hidden
+                  onChange={handleFile}
+                />
+              </>
             )}
           </div>
 
           <p className="landing-hint">
             Guest work stays in this visit. Save when you want to keep it.
           </p>
+          <p className="landing-hint">{AI_DATA_NOTICE}</p>
           {status && (
             <p
               className={

@@ -11,7 +11,14 @@ import contextvars
 import logging
 import os
 import re
+from types import SimpleNamespace
 
+OPENROUTER_URL = "https://openrouter.ai/api/v1"
+FREE_ROUTER = "openrouter/free"
+# Fastest accurate free models on a real resume import (measured 2026-11-23), best first.
+# OpenRouter moves to the next one when a model is busy or fails.
+DEFAULT_FREE_MODEL = "particle-ai/particle-1:free"
+FREE_FALLBACKS = ("nvidia/nemotron-3-ultra-550b-a55b:free", "dots-studio/dots-3-note-preview:free")
 KEY_HEADER = "x-openai-key"
 _KEY: contextvars.ContextVar[str | None] = contextvars.ContextVar("own_openai_key", default=None)
 
@@ -43,7 +50,83 @@ def redact(text):
     return _KEY_SHAPE.sub(HIDDEN, text)
 
 
+class NotFreeModel(ValueError):
+    """The OpenRouter model setting names something that could cost money."""
+
+
+def openrouter_active() -> bool:
+    """Text AI uses free OpenRouter models, unless this visitor brought their own OpenAI key."""
+    return not _KEY.get() and bool((os.getenv("OPENROUTER_API_KEY") or "").strip())
+
+
+def free_model() -> str:
+    model = (os.getenv("OPENROUTER_MODEL") or DEFAULT_FREE_MODEL).strip()
+    if model != FREE_ROUTER and not model.endswith(":free"):
+        raise NotFreeModel("Only free OpenRouter models are allowed.")
+    return model
+
+
+def text_api_key() -> str | None:
+    """The key text AI will use. Voice keeps using `api_key`, which is always OpenAI."""
+    if openrouter_active():
+        return os.environ["OPENROUTER_API_KEY"].strip()
+    return api_key()
+
+
+def _clean_json(text: str) -> str:
+    """Free models sometimes wrap JSON in a code fence or a sentence."""
+    start, end = text.find("{"), text.rfind("}")
+    return text[start : end + 1] if start != -1 and end > start else text
+
+
+def _free_chat(**kwargs):
+    from openai import OpenAI
+
+    wants_json = (kwargs.get("response_format") or {}).get("type") == "json_object"
+    kwargs["model"] = free_model()
+    kwargs["extra_body"] = {
+        **(kwargs.get("extra_body") or {}),
+        "reasoning": {"exclude": True},
+        # A second lock: OpenRouter must refuse any provider that charges for this request.
+        "provider": {"max_price": {"prompt": 0, "completion": 0}, "data_collection": "allow"},
+    }
+    if kwargs["model"] == DEFAULT_FREE_MODEL:
+        kwargs["extra_body"]["models"] = [DEFAULT_FREE_MODEL, *FREE_FALLBACKS]
+    response = OpenAI(
+        api_key=text_api_key(), base_url=OPENROUTER_URL, timeout=60, max_retries=1
+    ).chat.completions.create(**kwargs)
+    if not response.choices:
+        raise RuntimeError("free_ai_unavailable: the free model returned nothing")
+    message = response.choices[0].message
+    if wants_json and message.content:
+        message.content = _clean_json(message.content)
+    return response
+
+
+class _FreeCompletions:
+    def create(self, **kwargs):
+        return _free_chat(**kwargs)
+
+
+class _FreeResponses:
+    """The app's two tidy-up calls use OpenAI's Responses format; OpenRouter gets them as chat."""
+
+    def create(self, *, input, text=None, **_ignored):
+        wants_json = ((text or {}).get("format") or {}).get("type") == "json_object"
+        extra = {"response_format": {"type": "json_object"}} if wants_json else {}
+        response = _free_chat(messages=input, **extra)
+        return SimpleNamespace(output_text=response.choices[0].message.content or "")
+
+
+class _FreeClient:
+    chat = SimpleNamespace(completions=_FreeCompletions())
+    responses = _FreeResponses()
+
+
 def make_client():
+    if openrouter_active():
+        return _FreeClient()
+
     from openai import OpenAI
 
     return OpenAI(api_key=api_key())

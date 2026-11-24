@@ -81,14 +81,36 @@ class OpenAIAdapter:
         )
 
 
+class OpenRouterAdapter:
+    """Free OpenRouter models. byok's client enforces the free-only lock."""
+
+    def complete(self, model: str, messages: list[dict], temperature: float | None):
+        from byok import client
+
+        kwargs: dict = {"response_format": {"type": "json_object"}}
+        if temperature is not None:
+            kwargs["temperature"] = temperature
+        response = client.chat.completions.create(model=model, messages=messages, **kwargs)
+        usage = getattr(response, "usage", None)
+        return (
+            response.choices[0].message.content or "",
+            int(getattr(usage, "prompt_tokens", 0) or 0),
+            int(getattr(usage, "completion_tokens", 0) or 0),
+        )
+
+
 # provider name -> adapter class. A new provider is a new adapter registered here.
-ADAPTERS: dict[str, type] = {"openai": OpenAIAdapter}
+ADAPTERS: dict[str, type] = {"openai": OpenAIAdapter, "openrouter": OpenRouterAdapter}
 
 
 def resolve(job: str) -> tuple[str, str]:
     """(provider, model) for a job, from its setting, else OPENAI_CHAT_MODEL."""
     if job not in JOB_SETTINGS:
         raise ConfigError(f"unknown job: {job}")
+    from byok import free_model, openrouter_active
+
+    if openrouter_active():
+        return "openrouter", free_model()
     setting = (os.getenv(JOB_SETTINGS[job]) or "").strip()
     if not setting:
         return "openai", os.getenv("OPENAI_CHAT_MODEL") or DEFAULT_MODEL

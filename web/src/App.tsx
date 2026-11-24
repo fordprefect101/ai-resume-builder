@@ -14,6 +14,7 @@ import {
   setItemIncluded,
   updateResumeBasics,
   startIntake,
+  importResumePdf,
 } from './api/resumeApi'
 import { AuthModal } from './components/auth'
 import { LandingScreen } from './components/landing'
@@ -54,6 +55,9 @@ function App() {
   const [payload, setPayload] = useState<ResumePayload>(EMPTY_PAYLOAD)
   const [busyAction, setBusyAction] = useState('')
   const [basicsDirty, setBasicsDirty] = useState(false)
+  const basicsDirtyRef = useRef(false)
+  basicsDirtyRef.current = basicsDirty
+  const [importing, setImporting] = useState(false)
   const [version, setVersion] = useState<number | null>(null)
   const [status, setStatus] = useState('')
   const [activeVariantId, setActiveVariantId] = useState<string | null>(null)
@@ -251,7 +255,7 @@ function App() {
             () => void endCallWhenQuiet(holder.current)
           )
         }
-      })
+      }, () => void endCallAtTimeLimit(holder.current))
 
       holder.current = handles
       voiceRef.current = handles
@@ -268,7 +272,60 @@ function App() {
         'clarifying',
         err instanceof Error ? err.message : 'Voice could not start'
       )
+      // Voice needs an account: keep this resume so it follows them after they sign up.
+      if ((err as { status?: number }).status === 401 && targetSessionId !== 'demo') {
+        localStorage.setItem('pendingClaimSessionId', targetSessionId)
+        openAuth('Keep this resume and use voice')
+      }
     }
+  }
+
+  async function handleImportPdf(file: File) {
+    try {
+      setImporting(true)
+      setStatus('')
+      const data = await importResumePdf(file)
+      setSessionId(data.sessionId)
+      sessionIdRef.current = data.sessionId
+      applyPayload(data.payload)
+      setVersion(data.version)
+      setBasicsDirty(false)
+      setScreen('workspace')
+      setVoice('clarifying', 'Check your details, then we can talk.')
+      if (data.needsReview?.length) {
+        setStatus('Resume imported. Still sorting a section, you can keep working.')
+        void followImportCleanup(data.sessionId, data.version)
+      } else {
+        setStatus('Resume imported. Confirm your personal details to continue.')
+      }
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : 'Could not read that PDF')
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  // The AI sorts unclear sections in the background. Show the result when it lands.
+  async function followImportCleanup(id: string, fromVersion: number) {
+    let seen = fromVersion
+    for (let i = 0; i < 40; i += 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 5000))
+      if (sessionIdRef.current !== id) return
+      try {
+        const data = await getResume(id)
+        if (data.version === seen) continue
+        seen = data.version
+        if (basicsDirtyRef.current) continue // never replace a form being typed in
+        handlePayloadUpdate(data.payload, data.version)
+        if (!JSON.stringify(data.payload).includes('"Needs review"')) {
+          setStatus('Your imported resume is fully sorted.')
+          return
+        }
+      } catch {
+        /* try again on the next round */
+      }
+    }
+    setStatus('One section still says "Needs review". Your text is safe there to edit.')
   }
 
   async function handleVoiceIntake() {
@@ -301,6 +358,18 @@ function App() {
     handleStopVoice()
     setStatus('Call ended')
     setVoice('done', 'All done — your resume is ready to review.')
+  }
+
+  // The time limit is firm: a running tool gets up to 10 seconds to finish, then the call ends.
+  async function endCallAtTimeLimit(handles: RealtimeHandles | null) {
+    if (!handles) return
+    for (let i = 0; i < 40 && toolsAreRunning(); i += 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 250))
+    }
+    if (voiceRef.current !== handles) return // already stopped
+    handleStopVoice()
+    setStatus('Call ended at the time limit')
+    setVoice('done', 'That call reached its time limit. Start another to continue.')
   }
 
   function handleStopVoice() {
@@ -583,6 +652,8 @@ function App() {
         onOpenAuth={() => openAuth('Welcome back')}
         onOpenSaved={handleOpenSavedResume}
         onVoiceStart={handleVoiceIntake}
+        onImportPdf={handleImportPdf}
+        importing={importing}
         authModal={authModal}
       />
     )

@@ -1,17 +1,20 @@
+import contextvars
 import json
 import os
 import re
 import uuid
+from concurrent.futures import ThreadPoolExecutor, wait
 from io import BytesIO
 
 from dotenv import load_dotenv
 from pypdf import PdfReader
 
+from pdf_layout import has_two_columns, parse_entries, read_rows, split_by_headings
 from section_registry import BUILTIN_SECTION_ORDER, SECTION_REGISTRY
 
 load_dotenv()
 
-from byok import api_key, client
+from byok import client, text_api_key as api_key
 MODEL = os.getenv("OPENAI_CHAT_MODEL", os.getenv("OPENAI_ENRICH_MODEL", "gpt-4.1-mini"))
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -203,7 +206,7 @@ def normalize_imported_payload(data: dict) -> dict:
         },
         "inventory": inventory,
         "resume": {
-            "title": resume_in.get("title") or "Imported Resume",
+            "title": resume_in.get("title") or "",
             "summary": summary if isinstance(summary, str) else "",
             "includedIds": {
                 section: [item["id"] for item in items]
@@ -254,6 +257,448 @@ def structure_resume_text(text: str) -> dict:
     return normalize_imported_payload(data)
 
 
+# --- Import in parts: split by heading, read simple parts with rules, send the rest to AI at once.
+
+NEEDS_REVIEW = "Needs review"
+SECTION_DEADLINE_SECONDS = 75
+SECTION_CALL_SECONDS = 35
+MIN_CAPTURED = 0.9
+INSTANT_MIN_CAPTURED = 0.95
+
+_HEADINGS = {
+    "summary": "summary", "profile": "summary", "objective": "summary", "about": "summary",
+    "about me": "summary", "professional summary": "summary",
+    "experience": "experience", "work experience": "experience", "work history": "experience",
+    "professional experience": "experience", "employment": "experience",
+    "employment history": "experience", "internships": "experience",
+    "projects": "projects", "project": "projects", "personal projects": "projects",
+    "key projects": "projects", "academic projects": "projects", "selected projects": "projects",
+    "education": "education", "academic background": "education",
+    "skills": "skills", "technical skills": "skills", "core skills": "skills",
+    "key skills": "skills", "skills & tools": "skills", "skills and tools": "skills",
+    "achievements": "achievements", "awards": "achievements", "honors": "achievements",
+    "honours": "achievements", "certifications": "achievements", "certification": "achievements",
+    "publications": "achievements", "awards & achievements": "achievements",
+    "achievements & awards": "achievements", "leadership": "achievements",
+    "extracurriculars": "achievements", "extracurricular activities": "achievements",
+}
+_SECTION_FIELDS = {
+    "experience": "company, title, location, startDate, endDate, bullets[]",
+    "projects": "name, description, technologies[], bullets[], url",
+    "education": "institution, degree, location, startDate, endDate, details[]",
+    "achievements": "title, date, description",
+}
+_HEADER_FIELDS = {
+    "experience": "company, title, location, startDate, endDate",
+    "projects": "name, description, technologies[], url",
+    "education": "institution, degree, location, startDate, endDate",
+    "achievements": "title, date",
+}
+_LIST_FIELD = {
+    "experience": "bullets",
+    "projects": "bullets",
+    "education": "details",
+    "achievements": "description",
+}
+_REVIEW_FIELD = {
+    "experience": ("company", "bullets"),
+    "projects": ("name", "bullets"),
+    "education": ("institution", "details"),
+    "achievements": ("title", None),
+}
+_WORD = re.compile(r"[a-z0-9+#]{3,}")
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_PHONE = re.compile(r"\+?\d[\d\s().-]{7,}\d")
+_LINK = re.compile(r"(?:https?://)?(?:www\.)?[\w-]+(?:\.[\w-]+)+/[^\s|,•]+", re.IGNORECASE)
+
+
+def split_resume_sections(text: str) -> dict[str, str] | None:
+    """Split by headings, with no AI. None when the layout has no clear main sections."""
+    parts: dict[str, list[str]] = {"header": []}
+    current = "header"
+    for line in text.splitlines():
+        label = line.strip().rstrip(":").strip().lower()
+        if label in _HEADINGS:
+            current = _HEADINGS[label]
+            parts.setdefault(current, [])
+        else:
+            parts[current].append(line)
+    if sum(key in parts for key in ("experience", "projects", "education")) < 2:
+        return None
+    return {key: "\n".join(lines).strip() for key, lines in parts.items()}
+
+
+def _parse_basics(header: str) -> dict:
+    email = _EMAIL.search(header)
+    without_email = _EMAIL.sub(" ", header)
+    links = []
+    for match in _LINK.findall(without_email):
+        url = match if match.lower().startswith("http") else f"https://{match}"
+        lowered = url.lower()
+        label = "LinkedIn" if "linkedin." in lowered else "GitHub" if "github." in lowered else "Portfolio"
+        links.append({"label": label, "url": url})
+    phone = _PHONE.search(_LINK.sub(" ", without_email))
+    name_lines = []
+    for line in header.splitlines():
+        if not line.strip():
+            continue
+        if _EMAIL.search(line) or _PHONE.search(line) or "|" in line or "/" in line:
+            break
+        name_lines.append(line.strip())
+    location = ""
+    for token in re.split(r"[|•\n]", _LINK.sub(" ", without_email)):
+        token = token.strip()
+        if "," in token and not re.search(r"\d", token):
+            location = token
+            break
+    return {
+        "fullName": " ".join(name_lines[:4]),
+        "email": email.group(0) if email else "",
+        "phone": phone.group(0).strip() if phone else "",
+        "location": location,
+        "links": links,
+    }
+
+
+def _split_commas(text: str) -> list[str]:
+    values, depth, current = [], 0, ""
+    for char in text:
+        depth += char == "("
+        depth -= char == ")"
+        if char == "," and depth <= 0:
+            values.append(current)
+            current = ""
+        else:
+            current += char
+    values.append(current)
+    return [value.strip(" .;•") for value in values if value.strip(" .;•")]
+
+
+def _parse_skills(section: str) -> list[str]:
+    """`Category: a, b, c` lines. PDF line wraps can leave label fragments, which are skipped."""
+    skills: list[str] = []
+    for line in section.splitlines():
+        line = line.strip()
+        if ":" in line:
+            values = _split_commas(line.split(":", 1)[1])
+        elif "," in line:
+            values = _split_commas(line)
+        else:
+            continue
+        if skills and skills[-1].endswith("-") and values:
+            skills[-1] += values.pop(0)
+        skills.extend(values)
+    return list(dict.fromkeys(skills))
+
+
+def _words(text: str) -> set[str]:
+    return set(_WORD.findall(text.lower()))
+
+
+def _strings(value) -> str:
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        return " ".join(_strings(v) for v in value)
+    if isinstance(value, dict):
+        return " ".join(_strings(v) for k, v in value.items() if k not in {"id", "status"})
+    return ""
+
+
+def _captured(source: str, items: list) -> float:
+    wanted = _words(source)
+    return len(wanted & _words(_strings(items))) / len(wanted) if wanted else 1.0
+
+
+def _rebuild_lists(section: str, items: list, lines: list[str]) -> list:
+    """Turn the model's line numbers back into the person's exact words."""
+    field = _LIST_FIELD[section]
+    firsts = sorted(
+        item["firstLine"] for item in items if isinstance(item.get("firstLine"), int)
+    )
+    rebuilt = []
+    for raw in items:
+        item = dict(raw)
+        first = item.pop("firstLine", None)
+        starts = item.pop("bulletStarts", None)
+        if isinstance(first, int) and isinstance(starts, list):
+            stop = next((f for f in firsts if f > first), len(lines) + 1)
+            marks = sorted({n for n in starts if isinstance(n, int) and first <= n < stop})
+            chunks = [
+                " ".join(
+                    line.strip() for line in lines[n - 1 : (marks[i + 1] if i + 1 < len(marks) else stop) - 1]
+                ).lstrip("•*-–· ").strip()
+                for i, n in enumerate(marks)
+            ]
+            if chunks:
+                item[field] = " ".join(chunks) if field == "description" else chunks
+        rebuilt.append(item)
+    return rebuilt
+
+
+def _ask_section(section: str, source: str) -> list:
+    lines = [line for line in source.splitlines() if line.strip()]
+    numbered = "\n".join(f"{n}: {line.strip()}" for n, line in enumerate(lines, 1))
+    response = client.chat.completions.create(
+        model=MODEL,
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    f"Find the entries in this numbered {section} section of a resume. Return "
+                    f'ONLY valid JSON: {{"items": [...]}}, one object per entry, with the fields '
+                    f"{_HEADER_FIELDS[section]}, firstLine (the line number where the entry "
+                    "starts) and bulletStarts (the line number where each bullet or detail "
+                    "starts; a bullet can wrap onto following lines). Do NOT copy bullet text, "
+                    "only give its line numbers. Copy the other fields exactly. Do not invent "
+                    "anything. Use an empty string or empty list when a field is missing."
+                ),
+            },
+            {"role": "user", "content": numbered},
+        ],
+        response_format={"type": "json_object"},
+        temperature=0,
+        timeout=SECTION_CALL_SECONDS,
+    )
+    data = json.loads(response.choices[0].message.content or "{}")
+    items = data.get("items") if isinstance(data, dict) else None
+    if not isinstance(items, list):
+        return []
+    return _rebuild_lists(section, [item for item in items if isinstance(item, dict)], lines)
+
+
+def _review_item(section: str, lines: list[str]) -> dict:
+    """Text the AI missed is kept here, so an import never silently loses anything."""
+    name_field, list_field = _REVIEW_FIELD[section]
+    item: dict = {name_field: NEEDS_REVIEW}
+    if list_field:
+        item[list_field] = lines
+    else:
+        item["description"] = " ".join(lines)
+    return item
+
+
+def _missing_lines(source: str, items: list) -> list[str]:
+    found = _words(_strings(items))
+    missing = []
+    for line in source.splitlines():
+        words = _words(line)
+        if words and len(words & found) / len(words) < 0.5:
+            missing.append(line.strip())
+    return missing
+
+
+def _read_section(section: str, source: str) -> list:
+    best: list = []
+    for _attempt in range(2):
+        try:
+            items = _ask_section(section, source)
+        except Exception:
+            continue
+        if _captured(source, items) >= _captured(source, best):
+            best = items
+        if _captured(source, best) >= MIN_CAPTURED:
+            return best
+    missing = _missing_lines(source, best)
+    return [*best, _review_item(section, missing)] if missing else best
+
+
+def _read_sections(jobs: dict[str, str]) -> dict[str, list]:
+    """Read all sections at once. A section past the deadline keeps its original text."""
+    pool = ThreadPoolExecutor(max_workers=max(len(jobs), 1))
+    futures = {
+        pool.submit(contextvars.copy_context().run, _read_section, section, source): section
+        for section, source in jobs.items()
+    }
+    done, _late = wait(futures, timeout=SECTION_DEADLINE_SECONDS)
+    pool.shutdown(wait=False, cancel_futures=True)
+    results: dict[str, list] = {}
+    for section, source in jobs.items():
+        future = next(f for f, name in futures.items() if name == section)
+        if future in done and future.exception() is None:
+            results[section] = future.result()
+        else:
+            lines = [line.strip() for line in source.splitlines() if line.strip()]
+            results[section] = [_review_item(section, lines)]
+    return results
+
+
+def structure_resume_in_parts(text: str) -> dict | None:
+    """The fast import. None when the resume has no clear sections to split on."""
+    parts = split_resume_sections(text)
+    if parts is None:
+        return None
+    if not api_key():
+        raise PdfImportError("OPENAI_API_KEY is not set", status_code=500)
+    jobs = {s: parts[s] for s in _SECTION_FIELDS if parts.get(s, "").strip()}
+    results = _read_sections(jobs)
+    if not any(item for items in results.values() for item in items):
+        return None
+    summary = " ".join(parts.get("summary", "").split())
+    return normalize_imported_payload(
+        {
+            "inventory": {
+                "basics": _parse_basics(parts.get("header", "")),
+                "skills": _parse_skills(parts.get("skills", "")),
+                "sections": {s: {"items": results.get(s, [])} for s in _SECTION_FIELDS},
+            },
+            "resume": {"summary": summary},
+        }
+    )
+
+
+def sections_needing_review(payload: dict) -> list[str]:
+    sections = (payload.get("inventory") or {}).get("sections") or {}
+    return [
+        section
+        for section, (name_field, _list_field) in _REVIEW_FIELD.items()
+        if any(
+            item.get(name_field) == NEEDS_REVIEW
+            for item in (sections.get(section) or {}).get("items") or []
+        )
+    ]
+
+
+def structure_resume_instantly(file_bytes: bytes) -> dict | None:
+    """Sort the resume by its layout, with no AI. None when the layout is not one we can read.
+
+    A section the rules are unsure of keeps its text as a "Needs review" entry for the
+    background AI pass, so the person never waits and nothing is lost.
+    """
+    try:
+        rows = read_rows(file_bytes)
+        if has_two_columns(rows):
+            return None
+        parts = split_by_headings(rows, _HEADINGS)
+    except Exception:
+        return None
+    if parts is None:
+        return None
+
+    sections: dict[str, dict] = {}
+    for section in _SECTION_FIELDS:
+        section_rows = parts.get(section) or []
+        if not section_rows:
+            sections[section] = {"items": []}
+            continue
+        source = "\n".join(row.text for row in section_rows)
+        items = parse_entries(section, section_rows)
+        if not items or _captured(source, items) < INSTANT_MIN_CAPTURED:
+            items = [_review_item(section, [row.text for row in section_rows])]
+        sections[section] = {"items": items}
+
+    header = parts.get("header") or []
+    basics = _parse_basics("\n".join(row.text for row in header))
+    labels = {link["label"] for link in basics["links"]}
+    for row in header:
+        for url in row.links:
+            lowered = url.lower()
+            if lowered.startswith(("mailto:", "tel:")):
+                continue
+            label = "LinkedIn" if "linkedin." in lowered else "GitHub" if "github." in lowered else "Portfolio"
+            if label not in labels:  # the same profile is often both printed and linked
+                labels.add(label)
+                basics["links"].append({"label": label, "url": url})
+    skills_text = "\n".join(row.text for row in parts.get("skills") or [])
+    summary = " ".join(row.text for row in parts.get("summary") or [])
+    return normalize_imported_payload(
+        {
+            "inventory": {
+                "basics": basics,
+                "skills": _parse_skills(skills_text),
+                "sections": sections,
+            },
+            "resume": {"summary": summary},
+        }
+    )
+
+
+def read_review_sections(payload: dict) -> dict:
+    """Background: ask the AI to sort only the sections the rules were unsure of."""
+    sections = (payload.get("inventory") or {}).get("sections") or {}
+    jobs: dict[str, str] = {}
+    held: dict[str, dict] = {}
+    for section, (name_field, list_field) in _REVIEW_FIELD.items():
+        for item in (sections.get(section) or {}).get("items") or []:
+            if item.get(name_field) != NEEDS_REVIEW:
+                continue
+            lines = item.get(list_field) if list_field else [item.get("description") or ""]
+            source = "\n".join(line for line in lines or [] if line)
+            if source:
+                jobs[section] = source
+                held[section] = {"id": item["id"], "source": source}
+            break
+    if not jobs:
+        return {}
+    results: dict = {}
+    for section, items in _read_sections(jobs).items():
+        sorted_items = [i for i in items if i.get(_REVIEW_FIELD[section][0]) != NEEDS_REVIEW]
+        if sorted_items:
+            results[section] = {**held[section], "items": items}
+    return results
+
+
+def merge_review_sections(latest: dict, results: dict) -> dict:
+    """Swap each "Needs review" entry for the sorted entries, if nobody has changed it."""
+    from claims import section_has_points, set_item_points
+    from facts import sync_facts_from_item
+
+    prefixes = {
+        "experience": ("exp", ("company", "title")),
+        "projects": ("proj", ("name",)),
+        "education": ("edu", ("institution", "degree")),
+        "achievements": ("ach", ("title",)),
+    }
+    out = json.loads(json.dumps(latest))
+    for section, result in results.items():
+        name_field, list_field = _REVIEW_FIELD[section]
+        bag = out["inventory"]["sections"][section]
+        old = next((i for i in bag["items"] if i.get("id") == result["id"]), None)
+        if old is None or old.get(name_field) != NEEDS_REVIEW:
+            continue
+        lines = old.get(list_field) if list_field else [old.get("description") or ""]
+        if "\n".join(line for line in lines or [] if line) != result["source"]:
+            continue  # the person edited it while the AI was reading
+
+        prefix, name_keys = prefixes[section]
+        position = bag["items"].index(old)
+        others = [i for i in bag["items"] if i is not old]
+        combined = _ensure_item_ids(
+            [*others[:position], *result["items"], *others[position:]], prefix, name_keys
+        )
+        kept = {i["id"] for i in others}
+        new_items = [i for i in combined if i["id"] not in kept]
+        new_ids = [i["id"] for i in new_items]
+
+        if section_has_points(section):
+            out = set_item_points(out, section, old["id"], [])
+        out["facts"] = [
+            fact
+            for fact in out.get("facts") or []
+            if not (fact.get("section") == section and fact.get("itemId") == old["id"])
+        ]
+        wanted_points = {i["id"]: list(i.get("bullets") or []) for i in new_items}
+        out["inventory"]["sections"][section]["items"] = combined
+        included = out["resume"].setdefault("includedIds", {}).setdefault(section, [])
+        if old["id"] in included:
+            at = included.index(old["id"])
+            included[at : at + 1] = new_ids
+        else:
+            included.extend(new_ids)
+        for item_id in new_ids:
+            if section_has_points(section):
+                out = set_item_points(out, section, item_id, wanted_points[item_id])
+            item = next(
+                i for i in out["inventory"]["sections"][section]["items"] if i["id"] == item_id
+            )
+            out = sync_facts_from_item(out, section, item)
+    return out
+
+
 def import_pdf_bytes(file_bytes: bytes) -> dict:
     text = extract_text_from_pdf(file_bytes)
-    return structure_resume_text(text)
+    return (
+        structure_resume_instantly(file_bytes)
+        or structure_resume_in_parts(text)
+        or structure_resume_text(text)
+    )

@@ -12,7 +12,7 @@ from operations import OperationProposal
 
 load_dotenv()
 
-from byok import api_key, client
+from byok import client, text_api_key as api_key
 MODEL = os.getenv("OPENAI_CHAT_MODEL", os.getenv("OPENAI_ENRICH_MODEL", "gpt-4.1-mini"))
 
 SYSTEM = """You translate user requests into structured career database operations.

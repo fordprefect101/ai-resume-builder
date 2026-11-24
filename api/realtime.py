@@ -16,6 +16,15 @@ load_dotenv()
 REALTIME_MODEL = os.getenv("OPENAI_REALTIME_MODEL", "gpt-realtime-2.1-mini")
 
 
+def max_call_seconds() -> int:
+    """Longest voice call. The browser ends the call at this point."""
+    try:
+        value = int(os.getenv("VOICE_MAX_CALL_SECONDS") or 600)
+    except ValueError:
+        return 600
+    return value if value > 0 else 600
+
+
 END_CALL_RULE = (
     "ENDING THE CALL: when intake is complete (right after complete_intake), when the "
     "person says they are done, or when an edit request is finished and they have "

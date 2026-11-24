@@ -72,6 +72,22 @@ export async function startIntake(): Promise<ResumeResponse> {
   return parseOk(res, `Start intake failed: ${res.status}`);
 }
 
+export type ImportResponse = ResumeResponse & { needsReview?: string[] }
+
+export async function importResumePdf(file: File): Promise<ImportResponse> {
+  const form = new FormData()
+  form.append('file', file)
+  const res = await fetch(`${API_BASE}/import-resume-pdf`, {
+    ...creds,
+    method: 'POST',
+    body: form,
+  })
+  if (!res.ok) {
+    throw new Error(await apiErrorMessage(res, 'Could not read that PDF'))
+  }
+  return res.json()
+}
+
 async function postResumeTool(
   sessionId: string,
   tool: string,

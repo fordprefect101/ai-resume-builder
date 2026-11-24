@@ -7,6 +7,7 @@ from typing import Any, Literal
 
 import psycopg
 from dotenv import load_dotenv
+from fastapi.concurrency import run_in_threadpool
 from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -28,8 +29,14 @@ from jd_analyze import analyze_job_description, create_job_variant
 from mutation_pipeline import run_mutation
 from payload_normalize import normalize_payload
 from story_chunks import with_follow_up_answer, with_story
-from pdf_import import PdfImportError, import_pdf_bytes
-from realtime import create_realtime_client_secret
+from pdf_import import (
+    PdfImportError,
+    import_pdf_bytes,
+    merge_review_sections,
+    read_review_sections,
+    sections_needing_review,
+)
+from realtime import create_realtime_client_secret, max_call_seconds
 from retrieval import retrieve_evidence
 from contact import lookups as contact_lookups
 from contact import project_links
@@ -61,7 +68,7 @@ from resume_ops import (
     set_skills,
     validate_intake_item_fields,
 )
-from usage_limits import charge, spend
+from usage_limits import charge, require_voice_access, spend
 from timing import TimingMiddleware, timed
 from undo import pop_undo, push_undo
 import work_projects
@@ -512,6 +519,51 @@ def _run_contact_lookups(session_id: str, force: bool) -> None:
         merge,
         "check_contact",
         "Contact details checked",
+    )
+
+
+def _merge_tidy_up(
+    latest: dict, results: dict, section: str, item_id: str, checked_bullets: list
+) -> dict:
+    """Add the tidy-up to the latest record. Points edited meanwhile are left alone."""
+    try:
+        current = get_item(latest, section, item_id)
+    except KeyError:
+        return latest  # the entry was removed while the tidy-up ran
+    keep = dict(results)
+    if list(current.get("bullets") or []) != checked_bullets:
+        keep.pop("bullets", None)
+    return apply_item_enrichment(latest, section, item_id, keep)
+
+
+def _run_tidy_up(session_id: str, section: str, item_id: str) -> None:
+    checked: dict = {}
+
+    def lookup(payload: dict) -> dict:
+        item = get_item(payload, section, item_id)
+        checked["bullets"] = list(item.get("bullets") or [])
+        with timed("tidy_up"):
+            return enrich_section_item(section, item)
+
+    _run_background_lookups(
+        session_id,
+        lookup,
+        lambda latest, results: _merge_tidy_up(
+            latest, results, section, item_id, checked["bullets"]
+        ),
+        "tidy_up",
+        "Entry tidied up",
+    )
+
+
+def _run_import_cleanup(session_id: str) -> None:
+    """After an instant import, let the AI sort only the sections the rules were unsure of."""
+    _run_background_lookups(
+        session_id,
+        read_review_sections,
+        merge_review_sections,
+        "import_cleanup",
+        "Imported sections sorted",
     )
 
 
@@ -982,16 +1034,9 @@ def tool_add_item(
                     item_id=body.itemId,
                 )
                 # Over today's limit: the entry is still added, just not tidied up.
-                if body.enrich and spend(
+                tidy_up = body.enrich and spend(
                     request, get_current_user(request), "enrichment", session_id
-                ):
-                    item = get_item(new_payload, body.section, new_id)
-                    with timed("tidy_up"):
-                        enrichment = enrich_section_item(body.section, item)
-                    if enrichment:
-                        new_payload = apply_item_enrichment(
-                            new_payload, body.section, new_id, enrichment
-                        )
+                )
                 new_payload = with_story(
                     new_payload, body.section, new_id, body.storyTurns, body.storySource
                 )
@@ -1017,6 +1062,9 @@ def tool_add_item(
             )
         conn.commit()
 
+    # Slow AI work runs after the reply, so a voice call never waits for it.
+    if tidy_up:
+        background_tasks.add_task(_run_tidy_up, session_id, body.section, new_id)
     if project_links.pending(saved[1]):
         background_tasks.add_task(_run_link_lookups, session_id, False)
     return {
@@ -1648,7 +1696,9 @@ def chat(body: ChatBody, request: Request):
 
 
 @app.post("/import-resume-pdf")
-async def import_resume_pdf(request: Request, file: UploadFile = File(...)):
+async def import_resume_pdf(
+    request: Request, background_tasks: BackgroundTasks, file: UploadFile = File(...)
+):
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="pdf_required")
 
@@ -1656,7 +1706,9 @@ async def import_resume_pdf(request: Request, file: UploadFile = File(...)):
     charge(request, get_current_user(request), "pdf_import")
 
     try:
-        payload = normalize_payload(import_pdf_bytes(file_bytes))
+        # Runs off the main loop, so one slow import never freezes the app for everyone.
+        imported = await run_in_threadpool(lambda: import_pdf_bytes(file_bytes))
+        payload = normalize_payload(imported)
     except PdfImportError as err:
         raise HTTPException(status_code=err.status_code, detail=err.detail) from err
 
@@ -1681,26 +1733,32 @@ async def import_resume_pdf(request: Request, file: UploadFile = File(...)):
             )
         conn.commit()
 
+    needs_review = sections_needing_review(saved[1])
+    if needs_review:
+        background_tasks.add_task(_run_import_cleanup, saved[0])
     return {
         "sessionId": saved[0],
         "payload": saved[1],
         "version": saved[2],
         "extractionMethod": "pdf_upload",
+        "needsReview": needs_review,
     }
 
 
 @app.get("/realtime/token")
 def realtime_token(sessionId: str, request: Request):
+    user = get_current_user(request)
+    require_voice_access(user)
     with psycopg.connect(DATABASE_URL) as conn:
         with conn.cursor() as cur:
-            row = load_snapshot(cur, sessionId, get_current_user(request))
+            row = load_snapshot(cur, sessionId, user)
 
     payload = normalize_payload(row[1])
     try:
         require_basics_verified(payload)
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err)) from err
-    charge(request, get_current_user(request), "realtime", sessionId)
+    charge(request, user, "realtime", sessionId)
     try:
         data = create_realtime_client_secret(payload)
     except ValueError as err:
@@ -1711,6 +1769,7 @@ def realtime_token(sessionId: str, request: Request):
     return {
         "value": data.get("value"),
         "expiresAt": data.get("expires_at"),
+        "maxCallSeconds": max_call_seconds(),
         "mode": "intake"
         if (payload.get("intake") or {}).get("status") == "in_progress"
         else "edit",

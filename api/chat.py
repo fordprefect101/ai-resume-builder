@@ -9,7 +9,7 @@ from resume_ops import intake_context, is_intake_in_progress
 
 load_dotenv()
 
-from byok import api_key, client
+from byok import client, text_api_key as api_key
 MODEL = os.getenv("OPENAI_CHAT_MODEL", os.getenv("OPENAI_ENRICH_MODEL", "gpt-4.1-mini"))
 
 SYSTEM_PROMPT = """You are a resume editing assistant.

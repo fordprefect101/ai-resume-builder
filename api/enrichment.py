@@ -9,7 +9,7 @@ from section_registry import get_section_profile
 
 load_dotenv()
 
-from byok import api_key, client
+from byok import client, text_api_key as api_key
 MODEL = os.getenv("OPENAI_ENRICH_MODEL", "gpt-4.1-mini")
 
 

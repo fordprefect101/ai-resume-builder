@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { AuthUser } from '../../api/authApi'
 import type { BasicsInput, ResumePayload } from '../../types/resume'
 import { ResumeEditor, ResumePreview, type RewriteControls } from '../resume'
+import { AI_DATA_NOTICE } from '../AiDataNotice'
 import { IntelligencePanel } from '../intelligence'
 import { VoiceOrb, type VoiceMood } from '../voice'
 
@@ -129,6 +130,9 @@ export function WorkspaceScreen({
 
       <div className="builder-status" role="status">
         <span>{status || 'Your changes stay with this resume as you go.'}</span>
+      </div>
+      <div className="builder-status">
+        <small>{AI_DATA_NOTICE}</small>
       </div>
 
       <div className="builder-split builder-split-v2">

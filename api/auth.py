@@ -1,11 +1,15 @@
-"""Email + password auth. Verify/reset links are logged until SMTP exists."""
+"""Email + password auth. Links go out through Resend; on localhost without it they are printed."""
 
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import os
 import secrets
+import urllib.error
+import urllib.parse
+import urllib.request
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -15,6 +19,7 @@ import psycopg
 from fastapi import HTTPException, Request, Response
 
 from contact.shape import EMAIL_RE, normalize_email
+from usage_limits import allow_email
 
 logger = logging.getLogger("auth")
 
@@ -36,7 +41,12 @@ def _db() -> str:
 
 
 def smtp_configured() -> bool:
-    return bool(os.getenv("SMTP_HOST") or os.getenv("RESEND_API_KEY"))
+    return bool(os.getenv("RESEND_API_KEY") and os.getenv("EMAIL_FROM"))
+
+
+def is_local_app() -> bool:
+    host = urllib.parse.urlparse(os.getenv("PUBLIC_APP_URL") or PUBLIC_APP_URL).hostname
+    return host in {"localhost", "127.0.0.1", "::1"}
 
 
 def ensure_auth_schema() -> None:
@@ -236,8 +246,61 @@ def app_link(kind: str, token: str) -> str:
     return f"{PUBLIC_APP_URL}/?{kind}={token}"
 
 
+def _send_email(kind: str, email: str, url: str) -> None:
+    subject, action, lasts = (
+        ("Reset your password", "reset your password", f"{RESET_HOURS} hours")
+        if kind == "reset"
+        else ("Verify your email", "verify your email", f"{VERIFY_HOURS} hours")
+    )
+    body = {
+        "from": os.environ["EMAIL_FROM"],
+        "to": [email],
+        "subject": subject,
+        "text": (
+            f"Open this link to {action}:\n\n{url}\n\n"
+            f"It works for {lasts}. If you did not ask for this, you can ignore this email."
+        ),
+    }
+    req = urllib.request.Request(
+        "https://api.resend.com/emails",
+        data=json.dumps(body).encode(),
+        headers={
+            "Authorization": f"Bearer {os.environ['RESEND_API_KEY']}",
+            "Content-Type": "application/json",
+            "User-Agent": "resume-builder/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10):
+            return
+    except (urllib.error.URLError, TimeoutError) as err:
+        # The link and key must never reach the logs.
+        code = getattr(err, "code", "network")
+        logger.error("Could not send %s email (%s)", kind, code)
+        raise HTTPException(
+            status_code=502,
+            detail="We could not send the email. Please try again in a few minutes.",
+        ) from None
+
+
 def deliver_link(kind: str, email: str, token: str) -> str:
+    """Email the link. Without email it is printed on localhost and refused anywhere else."""
     url = app_link(kind, token)
+    if smtp_configured():
+        if not allow_email(email):
+            raise HTTPException(
+                status_code=429,
+                detail="Too many emails today. Please try again tomorrow.",
+            )
+        _send_email(kind, email, url)
+        return url
+    if not is_local_app():
+        logger.error("Email is not configured: set RESEND_API_KEY and EMAIL_FROM")
+        raise HTTPException(
+            status_code=503,
+            detail="Email is not available right now. Please try again later.",
+        )
     logger.warning("AUTH %s link for %s: %s", kind, email, url)
     print(f"[auth] {kind} link for {email}: {url}", flush=True)
     return url

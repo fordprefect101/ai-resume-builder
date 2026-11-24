@@ -128,8 +128,9 @@ def login(body: EmailPasswordBody, response: Response):
                 raw = issue_email_token(cur, user_id, "verify", VERIFY_HOURS)
                 conn.commit()
                 body_out = {"detail": "Verify your email before logging in"}
+                url = deliver_link("verify", email, raw)
                 if not smtp_configured():
-                    body_out["devVerifyUrl"] = deliver_link("verify", email, raw)
+                    body_out["devVerifyUrl"] = url
                 return JSONResponse(status_code=403, content=body_out)
             token = issue_session(cur, user_id)
             resume = user_resume_session(cur, user_id)
@@ -214,7 +215,10 @@ def forgot(body: EmailBody):
                 return result
             raw = issue_email_token(cur, str(row[0]), "reset", RESET_HOURS)
         conn.commit()
-    url = deliver_link("reset", email, raw)
+    try:
+        url = deliver_link("reset", email, raw)
+    except HTTPException:
+        return result  # same answer either way, so this form never reveals who has an account
     if not smtp_configured():
         result["devResetUrl"] = url
     return result
@@ -255,7 +259,10 @@ def resend_verify(body: EmailBody):
                 return result
             raw = issue_email_token(cur, str(row[0]), "verify", VERIFY_HOURS)
         conn.commit()
-    url = deliver_link("verify", email, raw)
+    try:
+        url = deliver_link("verify", email, raw)
+    except HTTPException:
+        return result  # same answer either way, so this form never reveals who has an account
     if not smtp_configured():
         result["devVerifyUrl"] = url
     return result

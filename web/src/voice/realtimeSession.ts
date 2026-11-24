@@ -10,13 +10,19 @@ export type RealtimeHandles = {
 
 export async function startRealtimeSession(
   sessionId: string,
-  onEvent: (event: Record<string, unknown>) => void
+  onEvent: (event: Record<string, unknown>) => void,
+  onTimeUp: () => void
 ): Promise<RealtimeHandles> {
   const tokenRes = await fetch(
     `${API_BASE}/realtime/token?sessionId=${encodeURIComponent(sessionId)}`,
     { credentials: 'include' }
   )
-  if (!tokenRes.ok) throw new Error(`token failed: ${tokenRes.status}`)
+  if (!tokenRes.ok) {
+    const body = (await tokenRes.json().catch(() => null)) as { detail?: unknown } | null
+    const message =
+      typeof body?.detail === 'string' ? body.detail : `Voice could not start (${tokenRes.status})`
+    throw Object.assign(new Error(message), { status: tokenRes.status })
+  }
   const tokenData = await tokenRes.json()
   const ephemeralKey = tokenData.value as string
   const mode = tokenData.mode === 'intake' ? 'intake' : 'edit'
@@ -69,6 +75,29 @@ export async function startRealtimeSession(
   const answer = { type: 'answer' as const, sdp: await sdpResponse.text() }
   await pc.setRemoteDescription(answer)
 
+  // Calls have a time limit: ask the assistant to wrap up shortly before it, then end the call.
+  const maxMs = (Number(tokenData.maxCallSeconds) || 600) * 1000
+  const wrapUpTimer = window.setTimeout(() => {
+    if (dc.readyState !== 'open') return
+    dc.send(
+      JSON.stringify({
+        type: 'conversation.item.create',
+        item: {
+          type: 'message',
+          role: 'system',
+          content: [
+            {
+              type: 'input_text',
+              text: 'The call ends in under a minute. Finish saving what you have, tell the person they can start another call to continue, and say a short goodbye.',
+            },
+          ],
+        },
+      })
+    )
+    dc.send(JSON.stringify({ type: 'response.create' }))
+  }, Math.max(maxMs - 45000, 0))
+  const endTimer = window.setTimeout(onTimeUp, maxMs)
+
   // Resolves once the assistant is not speaking (goodbye finished), or after maxMs.
   const waitForSilence = (maxMs = 15000) =>
     new Promise<void>((resolve) => {
@@ -82,6 +111,8 @@ export async function startRealtimeSession(
     })
 
   const stop = () => {
+    window.clearTimeout(wrapUpTimer)
+    window.clearTimeout(endTimer)
     dc.close()
     pc.close()
     ms.getTracks().forEach((t) => t.stop())

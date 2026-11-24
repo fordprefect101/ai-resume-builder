@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / "api"))
 # (not "set if missing"): a real key already in the shell must never be used here.
 os.environ["DATABASE_URL"] = "postgresql://unused-in-evals"
 os.environ["OPENAI_API_KEY"] = "unused-in-evals"
+os.environ["OPENROUTER_API_KEY"] = ""  # evals never reach a real model
 
 
 def _block_network() -> None:
@@ -607,9 +608,8 @@ def test_voice_add_entry_end_to_end() -> bool:
             section="experience",
             fields={"company": "NewCo", "title": "Engineer", "bullets": ["Built a thing"]},
         )
-        result = main.tool_add_item(
-            "sess_1", body, request=None, background_tasks=BackgroundTasks()
-        )
+        tasks = BackgroundTasks()
+        result = main.tool_add_item("sess_1", body, request=None, background_tasks=tasks)
     except Exception as err:
         result = None
         problems.append(f"request failed: {type(err).__name__}: {err}")
@@ -622,12 +622,15 @@ def test_voice_add_entry_end_to_end() -> bool:
         stored = result["payload"]
         new_id = result.get("itemId")
         points = [p["content"] for p in points_for_item(stored, "experience", new_id)]
-        if points != ["Built a thing for customers"]:
+        if points != ["Built a thing"]:
             problems.append(f"saved points={points}")
         if _copies_out_of_step(stored):
             problems.append("bullets out of step with points")
-        if fake_ai.calls != 2:
-            problems.append(f"tidy-up model calls={fake_ai.calls} (expected 2)")
+        if fake_ai.calls != 0:
+            problems.append(f"the reply waited on {fake_ai.calls} tidy-up model calls")
+        queued = [t for t in tasks.tasks if t.func is main._run_tidy_up]
+        if len(queued) != 1 or queued[0].args != ("sess_1", "experience", new_id):
+            problems.append("the tidy-up was not queued for this entry")
         cur = connection.cursor_obj
         history = cur.ran("INSERT INTO career_versions")
         if len(history) != 1 or history[0][4] != "Added an entry to experience":
@@ -927,10 +930,8 @@ def test_assistant_result_is_small_and_constant() -> bool:
     return ok
 
 
-# The live path may not call an AI model or any outside service, with ONE known
-# exception: add_item's tidy-up (enrichment). It is removed in phase 4, when the
-# tidy-up moves to the background; delete this entry then and the guard tightens.
-LIVE_AI_ALLOWED = {"add_item": {"enrichment"}}
+# The live path may not call an AI model or any outside service. add_item's tidy-up
+# runs in the background, after the reply.
 
 ASSISTANT_RESULT_FIELDS = {
     "ok", "tool", "message", "section", "itemId", "projectId", "progress",
@@ -1010,15 +1011,28 @@ def test_live_path_guard() -> bool:
         if "raised" in reply:
             problems.append(f"{name} raised: {reply['raised']}")
 
-    # 3. The one allowed exception is exactly that, and nothing more.
+    # 3. Even with the tidy-up on, the reply does not wait for AI.
     _replies, tidy_calls, tidy_attempts = _live_run(payload, enrich=True)
-    modules = set(tidy_calls)
-    if modules != LIVE_AI_ALLOWED["add_item"]:
-        problems.append(f"add_item with tidy-up called {sorted(modules)}, allowed {sorted(LIVE_AI_ALLOWED['add_item'])}")
-    if len(tidy_calls) != 2:
-        problems.append(f"tidy-up made {len(tidy_calls)} calls (expected 2)")
+    if tidy_calls:
+        problems.append(f"add_item waited on AI: {sorted(set(tidy_calls))}")
     if tidy_attempts:
-        problems.append("network attempts during the tidy-up")
+        problems.append("network attempts before the add_item reply")
+
+    # The background tidy-up never overwrites points edited while it ran.
+    import main as api_main
+
+    job = payload["inventory"]["sections"]["experience"]["items"][0]
+    original = list(job.get("bullets") or [])
+    patch = {"categories": ["tidy"], "skills": ["Python"], "bullets": ["Polished point"]}
+    edited = api_main._merge_tidy_up(payload, patch, "experience", job["id"], ["older words"])
+    after = api_main.get_item(edited, "experience", job["id"])
+    if after.get("categories") != ["tidy"] or list(after.get("bullets") or []) != original:
+        problems.append("tidy-up overwrote points edited meanwhile")
+    same = api_main._merge_tidy_up(payload, patch, "experience", job["id"], original)
+    if list(api_main.get_item(same, "experience", job["id"]).get("bullets") or []) != ["Polished point"]:
+        problems.append("tidy-up did not apply polish to unchanged points")
+    if api_main._merge_tidy_up(payload, patch, "experience", "gone", []) != payload:
+        problems.append("tidy-up of a removed entry changed the record")
 
     # 4. Each short result keeps to the contract and never carries the record.
     for name, reply in replies.items():
@@ -1764,6 +1778,335 @@ def test_single_save_door() -> bool:
     return ok
 
 
+def test_cost_safety() -> bool:
+    """Whole-app budget, voice needs an account, and email fails safely online."""
+    from datetime import datetime, timezone
+    from fastapi import HTTPException
+    import auth
+    import usage_limits
+
+    class BudgetCursor:
+        def __init__(self):
+            self.spent, self.result = {}, None
+
+        def execute(self, sql, params):
+            assert "usage_budget" in sql
+            day, amount, budget = params
+            total = self.spent.get(day, 0) + amount
+            self.result = None
+            if total <= budget:
+                self.spent[day] = total
+                self.result = (total,)
+
+        def fetchone(self):
+            return self.result
+
+    problems: list[str] = []
+    day1 = datetime(2026, 11, 23, 10, 0, tzinfo=timezone.utc)
+    day2 = datetime(2026, 11, 24, 0, 1, tzinfo=timezone.utc)
+    saved = {k: os.environ.get(k) for k in ("DAILY_BUDGET_USD", "RESEND_API_KEY", "EMAIL_FROM", "PUBLIC_APP_URL")}
+    try:
+        os.environ["DAILY_BUDGET_USD"] = "0.60"
+        cur = BudgetCursor()
+        got = [usage_limits.charge_budget_cursor(cur, "realtime", day1) for _ in range(3)]
+        if got != [True, True, False]:
+            problems.append(f"budget of two calls: {got}")
+        if not usage_limits.charge_budget_cursor(cur, "realtime", day2):
+            problems.append("budget did not reset on the next UTC day")
+        os.environ["DAILY_BUDGET_USD"] = "not-a-number"
+        if usage_limits.daily_budget_micros() != 5_000_000:
+            problems.append("a bad budget setting does not fall back to the default")
+        os.environ["DAILY_BUDGET_USD"] = "nan"
+        if usage_limits.daily_budget_micros() != 5_000_000:
+            problems.append("nan budget does not fall back to the default")
+        if "your own OpenAI key" not in usage_limits.budget_message(day1):
+            problems.append("budget message does not open the own-key box")
+        if set(usage_limits.ESTIMATED_COST_MICROS) != set(usage_limits.LIMITS) - {"email", "email_total"}:
+            problems.append("a paid kind has no estimated cost")
+
+        for who, allowed in ((None, False), ({"emailVerified": False}, False), ({"emailVerified": True}, True)):
+            try:
+                usage_limits.require_voice_access(who)
+                passed = True
+            except HTTPException as err:
+                passed = False
+                if err.status_code != 401:
+                    problems.append("voice refusal is not a 401")
+            if passed != allowed:
+                problems.append(f"voice access wrong for {who}")
+
+        os.environ.pop("RESEND_API_KEY", None)
+        os.environ.pop("EMAIL_FROM", None)
+        os.environ["PUBLIC_APP_URL"] = "https://resume.example.com"
+        try:
+            auth.deliver_link("verify", "a@example.com", "secret-token")
+            problems.append("online without email, the link was handed out")
+        except HTTPException as err:
+            if err.status_code != 503 or "secret-token" in str(err.detail):
+                problems.append("online without email did not refuse cleanly")
+    finally:
+        for key, value in saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+    source = (ROOT / "api" / "main.py").read_text()
+    if "require_voice_access(user)" not in source or "max_call_seconds()" not in source:
+        problems.append("voice token route lost its account check or time limit")
+
+    ok = not problems
+    print(f"cost_safety: {'PASS' if ok else 'FAIL'} (problems={problems})")
+    return ok
+
+
+def test_free_text_lock() -> bool:
+    """Text AI on OpenRouter can only be free; voice and a visitor's own key stay on OpenAI."""
+    from types import SimpleNamespace
+    import openai
+    import byok
+    from writing import models as writing_models
+
+    problems: list[str] = []
+    seen: dict = {}
+
+    class FakeOpenAI:
+        def __init__(self, **kwargs):
+            seen["client"] = kwargs
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+        def _create(self, **kwargs):
+            seen["call"] = kwargs
+            message = SimpleNamespace(content='```json\n{"a": 1}\n```')
+            return SimpleNamespace(choices=[SimpleNamespace(message=message)], usage=None)
+
+    saved = {k: os.environ.get(k) for k in ("OPENROUTER_API_KEY", "OPENROUTER_MODEL")}
+    real = openai.OpenAI
+    openai.OpenAI = FakeOpenAI
+    try:
+        os.environ["OPENROUTER_API_KEY"] = "router-test"
+        os.environ.pop("OPENROUTER_MODEL", None)
+        reply = byok.client.chat.completions.create(
+            model="gpt-4.1-mini", messages=[], response_format={"type": "json_object"}
+        )
+        if seen["call"]["model"] != byok.DEFAULT_FREE_MODEL:
+            problems.append("a paid model name reached OpenRouter")
+        if not all(m.endswith(":free") for m in seen["call"]["extra_body"]["models"]):
+            problems.append("a backup model is not free")
+        if seen["call"]["extra_body"]["provider"]["max_price"] != {"prompt": 0, "completion": 0}:
+            problems.append("the zero-price lock is missing")
+        if seen["client"].get("base_url") != byok.OPENROUTER_URL:
+            problems.append("text AI did not go to OpenRouter")
+        if reply.choices[0].message.content != '{"a": 1}':
+            problems.append("fenced JSON was not cleaned")
+        tidy = byok.client.responses.create(model="x", input=[], text={"format": {"type": "json_object"}})
+        if tidy.output_text != '{"a": 1}':
+            problems.append("tidy-up call was not translated")
+        if writing_models.resolve("writer") != ("openrouter", byok.DEFAULT_FREE_MODEL):
+            problems.append("writing team did not use the free route")
+        if byok.api_key() == "router-test":
+            problems.append("voice would use the OpenRouter key")
+        os.environ["OPENROUTER_MODEL"] = "openai/gpt-4.1-mini"
+        try:
+            byok.free_model()
+            problems.append("a paid OpenRouter model was accepted")
+        except byok.NotFreeModel:
+            pass
+        os.environ.pop("OPENROUTER_MODEL", None)
+        token = byok._KEY.set("sk-visitor-own-key")
+        try:
+            if byok.openrouter_active() or byok.text_api_key() != "sk-visitor-own-key":
+                problems.append("a visitor's own key did not bypass the free route")
+        finally:
+            byok._KEY.reset(token)
+    finally:
+        openai.OpenAI = real
+        for key, value in saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+    ok = not problems
+    print(f"free_text_lock: {'PASS' if ok else 'FAIL'} (problems={problems})")
+    return ok
+
+
+def test_pdf_import_in_parts() -> bool:
+    """Split by heading, no AI for contact details and skills, nothing lost when AI fails."""
+    from types import SimpleNamespace
+    import pdf_import
+
+    text = """Test
+Person
+test.person@example.com  |  +91 9876543210  |  github.com/testperson
+Summary
+Engineer who builds useful systems.
+Education
+Example University, BTech Computer Science, 2020 - 2024
+Experience
+Example Corp, Software Engineer, 2024 - Present
+Built billing service handling invoices daily
+Projects
+Sample Tracker
+Created dashboard showing delivery metrics
+Skills
+Languages: Python, TypeScript
+AI
+/
+Data: Postgres, LLM (RAG, agents)
+"""
+    problems: list[str] = []
+    parts = pdf_import.split_resume_sections(text)
+    if not parts or set(parts) != {"header", "summary", "education", "experience", "projects", "skills"}:
+        problems.append("headings were not split")
+    basics = pdf_import._parse_basics(parts["header"]) if parts else {}
+    if basics.get("fullName") != "Test Person" or basics.get("email") != "test.person@example.com":
+        problems.append(f"contact details wrong: {basics}")
+    if basics.get("links") != [{"label": "GitHub", "url": "https://github.com/testperson"}]:
+        problems.append("link not read")
+    if parts and pdf_import._parse_skills(parts["skills"]) != ["Python", "TypeScript", "Postgres", "LLM (RAG, agents)"]:
+        problems.append("skills not read")
+    if pdf_import.split_resume_sections("Just one block of text\nwith no headings") is not None:
+        problems.append("a resume without headings should use the whole-resume import")
+
+    calls: list[str] = []
+
+    def client_with(reply):
+        def create(**kwargs):
+            calls.append(kwargs["messages"][1]["content"])
+            content = reply(kwargs["messages"][1]["content"])
+            message = SimpleNamespace(content=content)
+            return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+        return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+
+    def good(source):
+        if "billing" in source:
+            return json.dumps({"items": [{"company": "Example Corp", "title": "Software Engineer", "startDate": "2024", "endDate": "Present", "bullets": ["Built billing service handling invoices daily"]}]})
+        if "Tracker" in source:
+            return json.dumps({"items": [{"name": "Sample Tracker", "bullets": ["Created dashboard showing delivery metrics"]}]})
+        return json.dumps({"items": [{"institution": "Example University", "degree": "BTech Computer Science", "startDate": "2020", "endDate": "2024"}]})
+
+    def broken(_source):
+        raise RuntimeError("model busy")
+
+    real_client = pdf_import.client
+    try:
+        pdf_import.client = client_with(good)
+        result = pdf_import.structure_resume_in_parts(text)
+        sections = result["inventory"]["sections"]
+        if len(calls) != 3 or any("test.person" in c or "Languages" in c for c in calls):
+            problems.append("contact details or skills were sent to AI")
+        if [len(sections[s]["items"]) for s in ("experience", "projects", "education")] != [1, 1, 1]:
+            problems.append("sections were not combined")
+        if pdf_import.sections_needing_review(result):
+            problems.append("a clean import was flagged")
+
+        def half(source):
+            return broken(source) if "billing" in source else good(source)
+
+        pdf_import.client = client_with(half)
+        partial = pdf_import.structure_resume_in_parts(text)
+        if pdf_import.sections_needing_review(partial) != ["experience"]:
+            problems.append("a failed section was not flagged")
+        kept = partial["inventory"]["sections"]["experience"]["items"][0]["bullets"]
+        if not any("billing" in line for line in kept):
+            problems.append("a failed section lost its text")
+    except Exception as err:
+        problems.append(f"{type(err).__name__}: {err}")
+    finally:
+        pdf_import.client = real_client
+
+    ok = not problems
+    print(f"pdf_import_in_parts: {'PASS' if ok else 'FAIL'} (problems={problems})")
+    return ok
+
+
+def test_pdf_instant_import() -> bool:
+    """Layout rules sort a resume with no AI, and the background pass swaps only unclear parts."""
+    import pdf_import
+    from pdf_layout import Row, Word, has_two_columns, parse_entries, split_by_headings
+
+    def row(parts, x=36.0, marked=False, links=()):
+        words, at = [], x
+        for text, bold in parts:
+            for piece in text.split():
+                words.append(Word(piece, at, at + 5 * len(piece), bold, 10.0))
+                at += 5 * len(piece) + 3
+        return Row(words, marked, list(links))
+
+    problems: list[str] = []
+    rows = [
+        row([("EXPERIENCE", True)]),
+        row([("Example Corp,", True), ("Software Engineer Jan 2024 – Present", False)]),
+        row([("Built billing service that handles", False)], x=46, marked=True),
+        row([("invoices every day.", False)], x=46),
+        row([("Reduced costs by half.", False)], x=46, marked=True),
+        row([("PROJECTS", True)]),
+        row([("Sample Tracker", True), ("Python, Postgres GitHub", False)], links=["https://github.com/x/y"]),
+        row([("Created delivery dashboard.", False)], x=46, marked=True),
+        row([("EDUCATION", True)]),
+        row([("Example University, Pune", True), ("2020 – 2024", False)]),
+        row([("Bachelor of Technology", False)]),
+    ]
+    parts = split_by_headings(rows, pdf_import._HEADINGS)
+    if not parts or not {"experience", "projects", "education"} <= set(parts):
+        return print("pdf_instant_import: FAIL (headings)") or False
+    job = parse_entries("experience", parts["experience"])
+    if len(job) != 1 or job[0]["company"] != "Example Corp" or job[0]["title"] != "Software Engineer":
+        problems.append(f"job header wrong: {job}")
+    elif job[0]["startDate"] != "Jan 2024" or job[0]["endDate"] != "Present":
+        problems.append("job dates wrong")
+    elif job[0]["bullets"] != ["Built billing service that handles invoices every day.", "Reduced costs by half."]:
+        problems.append(f"wrapped bullets wrong: {job[0]['bullets']}")
+    project = parse_entries("projects", parts["projects"])
+    if project[0]["technologies"] != ["Python", "Postgres"] or project[0]["url"] != "https://github.com/x/y":
+        problems.append(f"project wrong: {project}")
+    school = parse_entries("education", parts["education"])
+    if school[0]["institution"] != "Example University" or school[0]["degree"] != "Bachelor of Technology":
+        problems.append(f"education wrong: {school}")
+    columns = [row([("Left words here", False)]) for _ in range(4)]
+    for r in columns:
+        r.words.append(Word("Right", 320, 345, False, 10))
+        r.words.append(Word("column", 480, 520, False, 10))
+    if not has_two_columns(columns):
+        problems.append("two-column layout not noticed")
+
+    source_lines = ["Example Corp Software Engineer", "Built billing service"]
+    payload = normalize_payload(
+        pdf_import.normalize_imported_payload(
+            {"inventory": {"sections": {"experience": {"items": [pdf_import._review_item("experience", source_lines)]}}}}
+        )
+    )
+    old = payload["inventory"]["sections"]["experience"]["items"][0]
+    result = {
+        "experience": {
+            "id": old["id"],
+            "source": "\n".join(source_lines),
+            "items": [{"company": "Example Corp", "title": "Software Engineer", "bullets": ["Built billing service"]}],
+        }
+    }
+    merged = pdf_import.merge_review_sections(payload, result)
+    items = merged["inventory"]["sections"]["experience"]["items"]
+    if len(items) != 1 or items[0]["company"] != "Example Corp":
+        problems.append("the review entry was not replaced")
+    elif merged["resume"]["includedIds"]["experience"] != [items[0]["id"]]:
+        problems.append("the new entry is not on the resume")
+    if pdf_import.sections_needing_review(merged):
+        problems.append("still flagged after sorting")
+    if _copies_out_of_step(merged):
+        problems.append("points out of step after sorting")
+    edited = json.loads(json.dumps(payload))
+    edited["inventory"]["sections"]["experience"]["items"][0]["bullets"] = ["The person edited this"]
+    if pdf_import.merge_review_sections(edited, result) != edited:
+        problems.append("the AI overwrote text the person edited")
+
+    ok = not problems
+    print(f"pdf_instant_import: {'PASS' if ok else 'FAIL'} (problems={problems})")
+    return ok
+
+
 def test_daily_limits() -> bool:
     """Counting, the limit, the reset, and that every paid endpoint goes through the counter."""
     from datetime import datetime, timezone
@@ -1838,14 +2181,20 @@ def test_daily_limits() -> bool:
             for n in ast.walk(node) if isinstance(n, ast.Call)
         }
         spent = called & paid
+        if node.name == "_run_tidy_up":
+            continue  # counted by tool_add_item before it queues this; checked below
         if spent:
             guarded.add(node.name)
             if not called & {"charge", "spend"}:
                 problems.append(f"{node.name} calls {sorted(spent)} without counting")
     for name in ("chat", "mutate_resume", "analyze_jd", "realtime_token", "import_resume_pdf",
-                 "rewrite_entry", "tool_add_item"):
+                 "rewrite_entry"):
         if name not in guarded:
             problems.append(f"{name} is not recognised as a paid endpoint")
+    add_item_code = source[source.index("def tool_add_item") :]
+    add_item_code = add_item_code[: add_item_code.index("\n@app")]
+    if not 0 <= add_item_code.find("spend(") < add_item_code.find("_run_tidy_up"):
+        problems.append("tool_add_item queues the tidy-up without counting it first")
     # Every limit is listed in .env.example.
     example = (ROOT / "api" / ".env.example").read_text()
     for setting, _ in usage_limits.LIMITS.values():
@@ -4312,6 +4661,10 @@ def main() -> int:
         test_hand_edit_clears_warning,
         test_single_save_door,
         test_daily_limits,
+        test_cost_safety,
+        test_free_text_lock,
+        test_pdf_import_in_parts,
+        test_pdf_instant_import,
         test_own_key,
         test_example_record_is_current,
         test_env_example_lists_settings,
