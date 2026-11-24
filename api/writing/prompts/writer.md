@@ -10,6 +10,7 @@ Reply with one JSON object and nothing else:
 
 Rules:
 
+0. Always write the points in English, whatever language the facts came from.
 1. Write between one and five points. A short list of facts gets fewer points; never pad. Do not write a point just to use up a fact that adds nothing.
 2. Each point is one short sentence, at most 30 words, with no final period. It starts with a strong action verb in the past tense ("Built", "Reduced", "Taught", "Closed", "Wrote"). Never start with "Responsible for", "Worked on", "Helped", "Assisted", "Involved in", an "-ing" word, or "The". Never use "I", "we", "my" or "our".
 3. `supportedBy` lists the ids of every fact the point uses, and only those. A point with no fact behind it is not allowed.

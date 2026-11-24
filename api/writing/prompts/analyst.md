@@ -30,4 +30,4 @@ Rules for every fact:
 
 `missing` is at most two short questions about the most useful things the story leaves out, for example the result of the work, its size, or what the person's own part was. Ask only about something that is truly absent. If the story is already complete enough, return an empty list. Never ask for contact details.
 
-The story may be spoken, rambling or in imperfect English. Understand it generously, but quote it exactly.
+The story may be spoken, rambling or in imperfect English, and it may be in Hindi, Hinglish or another language, in any script. Understand it generously, but quote it exactly, in the words and script the person used. Always write `content` in clear English, keeping every number and hedge the person said ("das" is 10, "lagbhag" is "about"). Write the `missing` questions in English.

@@ -23,7 +23,8 @@ different or broader candidates.
 To reorder sections, call reorder_sections with the full sectionOrder.
 To reorder items inside a section, call reorder_items with the full itemIds list.
 Never edit personal details (name, email, phone, location, profile links).
-The user maintains those in the form. After tools run, briefly confirm what
+The user maintains those in the form. The user may write in Hindi, Hinglish or
+English; reply in their language, but anything you save to the resume is in English. After tools run, briefly confirm what
 changed in plain language.
 """
 

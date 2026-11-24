@@ -2196,6 +2196,32 @@ def test_templates_match() -> bool:
     return ok
 
 
+def test_hindi_numbers() -> bool:
+    """Hindi and Hinglish stories keep their true facts; invented numbers are still caught."""
+    from writing.rules import check_facts, numbers_in
+
+    problems: list[str] = []
+    if numbers_in("das dealers, bees hazaar, 6.8 crore", hindi_words=True) != {10.0, 20000.0, 68_000_000.0}:
+        problems.append("Hindi number words or crore not read")
+    if numbers_in("४० मरीज़") != {40.0}:
+        problems.append("Devanagari digits not read")
+    if numbers_in("I do the filings for teen branches"):
+        problems.append("English words read as Hindi numbers outside quotes")
+    story = [{"id": "c1", "text": "Maine lagbhag das dealers ko handle kiya, 3 lakh ka order close kiya."}]
+    kept, dropped = check_facts([
+        {"content": "Handled about 10 dealers", "quote": "lagbhag das dealers ko handle kiya", "kind": "scale", "owner": "me"},
+        {"content": "Closed an order worth 3 lakh", "quote": "3 lakh ka order close kiya", "kind": "result", "owner": "me"},
+        {"content": "Handled 40 dealers", "quote": "das dealers ko handle kiya", "kind": "scale", "owner": "me"},
+    ], story)
+    if len(kept) != 2:
+        problems.append(f"true Hinglish facts dropped: {[d['reason'] for d in dropped]}")
+    if not any("40" in d["reason"] for d in dropped):
+        problems.append("an invented number in a Hinglish fact was not caught")
+    ok = not problems
+    print(f"hindi_numbers: {'PASS' if ok else 'FAIL'} (problems={problems})")
+    return ok
+
+
 def test_daily_limits() -> bool:
     """Counting, the limit, the reset, and that every paid endpoint goes through the counter."""
     from datetime import datetime, timezone
@@ -4760,6 +4786,7 @@ def main() -> int:
         test_trace_needs_resume_access,
         test_career_fields_match,
         test_templates_match,
+        test_hindi_numbers,
         test_own_key,
         test_example_record_is_current,
         test_env_example_lists_settings,

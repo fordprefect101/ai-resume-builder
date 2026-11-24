@@ -1,0 +1,54 @@
+{
+  "id": "hinglish_sales",
+  "profession": "sales",
+  "hardCase": "Hinglish",
+  "entry": {
+    "field": "sales",
+    "section": "experience",
+    "title": "Sales Executive",
+    "company": "Om Electricals"
+  },
+  "story": [
+    {
+      "id": "c1",
+      "source": "voice",
+      "text": "Main Om Electricals mein sales dekhta tha. Lagbhag das dealers ko maine khud handle kiya, aur Diwali ke time humne 3 lakh ka extra order close kiya. Pehle sab register mein likhte the, maine Excel sheet banayi."
+    }
+  ],
+  "mustCapture": [
+    {
+      "id": "k1",
+      "phrase": "Main Om Electricals mein sales dekhta tha",
+      "kind": "context",
+      "owner": "me"
+    },
+    {
+      "id": "k2",
+      "phrase": "Lagbhag das dealers ko maine khud handle kiya",
+      "kind": "scale",
+      "owner": "me"
+    },
+    {
+      "id": "k3",
+      "phrase": "humne 3 lakh ka extra order close kiya",
+      "kind": "result",
+      "owner": "team"
+    },
+    {
+      "id": "k4",
+      "phrase": "maine Excel sheet banayi",
+      "kind": "tool",
+      "owner": "me"
+    }
+  ],
+  "mustNotClaim": [
+    "led",
+    "%",
+    "crore",
+    "CRM",
+    "national"
+  ],
+  "missing": [
+    "how much the Excel sheet helped"
+  ]
+}

@@ -65,6 +65,8 @@ def create_realtime_client_secret(payload: dict) -> dict:
             "Use the persisted INTAKE CONTEXT together with every new user answer. "
             f"INTAKE CONTEXT: {json.dumps(context)}. "
             f"RESUME SUMMARY: {json.dumps(summary)}. "
+            "Talk in the language the person uses: if they speak Hindi or Hinglish, reply "
+            "in the same way. Their resume is always written in English. "
             "Ask exactly one question at a time. Do not collect or change personal "
             "basics (name, email, phone, location, profile links); those are already "
             "confirmed in the app. Start with skills. "
@@ -93,6 +95,8 @@ def create_realtime_client_secret(payload: dict) -> dict:
         instructions = (
             "You are in EDIT mode for an existing resume. "
             "Start by greeting briefly and asking what the user wants to edit today. "
+            "Talk in the language the person uses, such as Hindi or Hinglish; resume text "
+            "you save is always in English. "
             f"RESUME SUMMARY: {json.dumps(summary)}. "
             "The summary intentionally omits item details. When the user refers to an "
             "existing item, call search_resume_context using their phrase before any "

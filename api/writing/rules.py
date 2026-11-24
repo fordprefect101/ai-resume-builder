@@ -94,21 +94,51 @@ _UNITS = {
 }
 _TENS = {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60,
          "seventy": 70, "eighty": 80, "ninety": 90}
-_SCALES = {"hundred": 100, "thousand": 1_000, "million": 1_000_000, "billion": 1_000_000_000}
+_SCALES = {
+    "hundred": 100, "thousand": 1_000, "million": 1_000_000, "billion": 1_000_000_000,
+    "lakh": 100_000, "lakhs": 100_000, "lac": 100_000, "lacs": 100_000,
+    "crore": 10_000_000, "crores": 10_000_000,
+}
+# Hindi number words as people type them in English letters. Only read in the person's
+# own words (quotes), where an extra number can never let an invented one through.
+# Words that are also common English ("do", "teen") are left out on purpose.
+_HINDI_UNITS = {
+    "ek": 1, "chaar": 4, "char": 4, "paanch": 5, "panch": 5, "chhe": 6,
+    "chhah": 6, "saat": 7, "aath": 8, "nau": 9, "das": 10, "gyarah": 11, "barah": 12,
+    "pandrah": 15, "bees": 20, "pachchis": 25, "tees": 30, "chalis": 40, "pachaas": 50,
+    "pachas": 50, "saath": 60, "sattar": 70, "assi": 80, "nabbe": 90,
+}
+_HINDI_SCALES = {"sau": 100, "hazaar": 1_000, "hazar": 1_000, "hajar": 1_000}
+_DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 _DIGITS = re.compile(
     r"(?P<num>\d[\d,]*(?:\.\d+)?)"
-    r"(?:\s?(?P<suffix>[kmb])(?![a-z0-9])|\s+(?P<scale>hundred|thousand|million|billion)(?![a-z]))?"
+    r"(?:\s?(?P<suffix>[kmb])(?![a-z0-9])"
+    r"|\s+(?P<scale>hundred|thousand|million|billion|lakhs?|lacs?|crores?)(?![a-z]))?"
     r"(?![a-z0-9])",
     re.I,
 )
 _SUFFIX = {"k": 1_000, "m": 1_000_000, "b": 1_000_000_000}
 
 
-def numbers_in(text: str) -> set[float]:
+def numbers_in(text: str, hindi_words: bool = False) -> set[float]:
     """Every number in the text as a value: 40, 40%, "forty percent", 10k, 1.2M, 10,000,
-    2 million."""
-    text = str(text or "").lower()
+    2 million, 6.8 crore, ४० (Devanagari digits). With hindi_words, also "das", "bees sau"."""
+    text = str(text or "").lower().translate(_DEVANAGARI_DIGITS)
     found: set[float] = set()
+    if hindi_words:
+        current = 0
+        # Punctuation and digits end a number, so "bees hazaar, 6.8 crore" stays two numbers.
+        for word in re.findall(r"[a-z]+|[^\sa-z]+", text) + [""]:
+            if _HINDI_UNITS.get(word):
+                current += _HINDI_UNITS[word]
+            elif word in _HINDI_SCALES and current:
+                current *= _HINDI_SCALES[word]
+            elif word in ("lakh", "lakhs", "lac", "lacs", "crore", "crores") and current:
+                current *= _SCALES[word]
+            else:
+                if current:
+                    found.add(float(current))
+                current = 0
     for match in _DIGITS.finditer(text):
         digits = re.sub(r"[^\d.]", "", match.group("num"))
         if not digits:
@@ -168,7 +198,7 @@ def check_facts(facts: list[dict], story: list[dict]) -> tuple[list[dict], list[
         if source is None:
             dropped.append({"fact": fact, "reason": "quote is not in the story"})
             continue
-        invented = sorted(numbers_in(content) - numbers_in(quote))
+        invented = sorted(numbers_in(content) - numbers_in(quote, hindi_words=True))
         if invented:
             dropped.append({
                 "fact": fact,
