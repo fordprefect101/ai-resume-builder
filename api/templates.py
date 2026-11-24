@@ -6,6 +6,6 @@ how the resume is laid out, so the server only needs to know which ids are allow
 
 TEMPLATE_IDS = (
     "classic", "modern", "us-one-page", "student", "uk-cv", "europass", "career-changer",
-    "software", "sales", "finance",
+    "software", "sales", "finance", "marketing", "consulting", "healthcare", "teaching", "data",
 )
 DEFAULT_TEMPLATE_ID = "classic"
