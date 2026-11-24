@@ -5,6 +5,7 @@ import { ResumeEditor, ResumePreview, type RewriteControls } from '../resume'
 import { AI_DATA_NOTICE } from '../AiDataNotice'
 import { CAREER_FIELDS } from '../../api/resumeApi'
 import { TEMPLATES, templateById } from '../../templates/templates'
+import { PersonalDetailsForm } from '../resume/PersonalDetailsForm'
 import { IntelligencePanel } from '../intelligence'
 import { VoiceOrb, type VoiceMood } from '../voice'
 
@@ -29,6 +30,10 @@ type Props = {
   onToggleItem: (section: string, itemId: string, included: boolean) => void
   onCareerFieldChange: (field: string) => void
   onTemplateChange: (templateId: string) => void
+  onSavePersonalDetails: (
+    personalDetails: Record<string, string>,
+    declaration: { include: boolean; text: string; place: string }
+  ) => Promise<void>
   onStartVoice: () => void
   onStopVoice: () => void
   onSaveToAccount: () => void
@@ -67,6 +72,7 @@ export function WorkspaceScreen({
   onToggleItem,
   onCareerFieldChange,
   onTemplateChange,
+  onSavePersonalDetails,
   onStartVoice,
   onStopVoice,
   onSaveToAccount,
@@ -168,6 +174,14 @@ export function WorkspaceScreen({
             activeVariantId={activeVariantId}
             onVariantChange={onVariantChange}
           />
+          {templateById(payload.templateId).personalDetails && (
+            <PersonalDetailsForm
+              key={sessionId}
+              payload={payload}
+              disabled={contentLocked}
+              onSave={onSavePersonalDetails}
+            />
+          )}
           <ResumeEditor
             payload={payload}
             sessionId={sessionId}

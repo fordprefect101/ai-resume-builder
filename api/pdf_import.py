@@ -255,6 +255,9 @@ MIN_CAPTURED = 0.9
 INSTANT_MIN_CAPTURED = 0.95
 
 _HEADINGS = {
+    # Read but not imported: these belong in the personal details form, never in a section.
+    "personal details": "personal", "personal information": "personal",
+    "personal profile": "personal", "personal data": "personal", "declaration": "declaration",
     "clinical experience": "experience", "teaching experience": "experience",
     "sales experience": "experience", "internship experience": "experience",
     "employment history": "experience", "work experience & internships": "experience",
@@ -270,6 +273,7 @@ _HEADINGS = {
     "community involvement": "volunteering", "social work": "volunteering",
     "research & publications": "publications", "papers": "publications",
     "languages": "languages", "language skills": "languages", "languages known": "languages",
+    "language proficiency": "languages",
     "career overview": "summary", "career summary": "summary", "career objective": "summary",
     "career history": "experience", "professional background": "experience",
     "relevant experience": "experience", "industry experience": "experience",

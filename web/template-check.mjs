@@ -32,7 +32,7 @@ const sample = {
         item({ id: 'proj_a', name: 'QueueLite', technologies: ['Go', 'Redis'], bullets: ['Wrote a lightweight job queue with retries'] }),
       ] },
       education: { title: 'Education', items: [
-        item({ id: 'edu_a', institution: 'Coastal Institute of Technology', degree: 'Bachelor of Engineering in Computer Science', startDate: '2015', endDate: '2019' }),
+        item({ id: 'edu_a', institution: 'Coastal Institute of Technology', degree: 'Bachelor of Engineering in Computer Science', startDate: '2015', endDate: '2019', score: 'CGPA 8.4' }),
       ] },
       certifications: { title: 'Certifications and licences', items: [
         item({ id: 'cert_a', title: 'AWS Certified Developer', issuer: 'Amazon Web Services', date: '2023' }),
@@ -41,7 +41,7 @@ const sample = {
       volunteering: { title: 'Volunteering', items: [] },
       publications: { title: 'Publications', items: [] },
       languages: { title: 'Languages', items: [
-        item({ id: 'lang_a', title: 'English', level: 'Fluent' }), item({ id: 'lang_b', title: 'Marathi', level: 'Native' }),
+        item({ id: 'lang_a', title: 'English', level: 'Fluent' }), item({ id: 'lang_b', title: 'Marathi', level: 'Native', abilities: ['speak', 'read', 'write'] }),
       ] },
     },
   },
@@ -51,6 +51,8 @@ const sample = {
     sectionOrder: ['experience', 'projects', 'education', 'certifications', 'achievements', 'volunteering', 'publications', 'languages'],
   },
   claims: [],
+  personalDetails: { dateOfBirth: '04/09/1997', fatherName: 'Anil Fernandes', nationality: 'Indian' },
+  declaration: { include: true, text: 'I hereby declare that the information given above is true to the best of my knowledge and belief.', place: 'Pune' },
 }
 
 try {

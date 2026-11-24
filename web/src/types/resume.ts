@@ -78,6 +78,14 @@ export type ResumePayload = {
   schemaVersion: 3 | 4 | 5
   careerField?: string
   templateId?: string
+  personalDetails?: {
+    dateOfBirth?: string
+    fatherName?: string
+    gender?: string
+    maritalStatus?: string
+    nationality?: string
+  }
+  declaration?: { include?: boolean; text?: string; place?: string }
   intake?: {
     status?: string
     basicsVerified?: boolean

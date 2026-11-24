@@ -21,6 +21,12 @@ export type ResumeTemplate = {
   skillsPosition: 'top' | 'bottom'
   /** What the summary is called on the page. */
   summaryLabel: string
+  /** Section headings this template names differently, e.g. "Languages known". */
+  sectionTitles?: Record<string, string>
+  /** Prints date of birth, father's name and the like (government and biodata formats). */
+  personalDetails?: boolean
+  /** Prints the "I hereby declare" line with place, date and a signature space. */
+  declaration?: boolean
 }
 
 export const TEMPLATES: ResumeTemplate[] = [
@@ -177,6 +183,30 @@ TEMPLATES.push(
     leadSections: ['experience', 'projects', 'certifications'],
     skillsPosition: 'top',
     summaryLabel: 'Summary',
+  },
+  {
+    id: 'india-private',
+    name: 'Indian private sector',
+    group: 'General',
+    markets: ['India'],
+    description: 'The modern Indian format: no personal details, marks shown for freshers.',
+    leadSections: [],
+    skillsPosition: 'top',
+    summaryLabel: 'Summary',
+    sectionTitles: { languages: 'Languages known' },
+  },
+  {
+    id: 'india-govt',
+    name: 'Government job or biodata',
+    group: 'General',
+    markets: ['India'],
+    description: 'For government, PSU and local jobs: personal details and the declaration.',
+    leadSections: ['education', 'experience'],
+    skillsPosition: 'bottom',
+    summaryLabel: 'Career objective',
+    sectionTitles: { languages: 'Languages known' },
+    personalDetails: true,
+    declaration: true,
   },
 )
 

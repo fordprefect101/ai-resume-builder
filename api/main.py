@@ -42,6 +42,7 @@ from contact import lookups as contact_lookups
 from contact import project_links
 from contact import status as contact_status
 from traces import get_trace, log_trace
+import personal_details
 from templates import TEMPLATE_IDS
 from writing import analyst as writing_analyst
 from writing import pipeline as writing_pipeline
@@ -647,6 +648,34 @@ class CareerFieldBody(BaseModel):
 
 class TemplateBody(BaseModel):
     templateId: str
+
+
+class PersonalDetailsBody(BaseModel):
+    personalDetails: dict = {}
+    declaration: dict = {}
+
+
+@app.patch("/resume/{session_id}/personal-details")
+def set_personal_details(session_id: str, body: PersonalDetailsBody, request: Request):
+    """Save date of birth, father's name and the declaration for biodata-style resumes."""
+    try:
+        personal, declaration = personal_details.clean(body.personalDetails, body.declaration)
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err)) from err
+    with psycopg.connect(DATABASE_URL) as conn:
+        with conn.cursor() as cur:
+            row = load_snapshot(cur, session_id, get_current_user(request))
+            previous = normalize_payload(row[1])
+            saved = _save_payload(
+                cur,
+                session_id,
+                previous,
+                {**previous, "personalDetails": personal, "declaration": declaration},
+                operations=[{"type": "TOOL", "tool": "set_personal_details"}],
+                summary="Personal details updated",
+            )
+        conn.commit()
+    return {"sessionId": saved[0], "payload": saved[1], "version": saved[2]}
 
 
 @app.patch("/resume/{session_id}/template")

@@ -30,6 +30,7 @@ _DEGREE = re.compile(
     r"a[- ]levels?|gcse|high school diploma)\b",
     re.IGNORECASE,
 )
+_SCORE = re.compile(r"\b(cgpa|gpa|sgpa|cpi|percentage|marks)\b|\d\s?%", re.IGNORECASE)
 _LIST_SPLIT = re.compile(r"\s*(?:,|·|•|\||\s\+\s|;)\s*")
 _PLACE = re.compile(r"^[A-Z][\w .'-]*,\s*[A-Z][\w .'-]*$|^remote$", re.IGNORECASE)
 _BULLET_MARKS = {"•", "●", "▪", "◦", "‣", "·", "-", "–", "*"}
@@ -378,41 +379,76 @@ def _education_item(entry: dict) -> dict:
         entry = {**entry, "subtitles": [points.pop(0)], "points": points}
     subtitles, start, end = _clean_subtitles(entry["subtitles"], start, end)
     other = subtitles[0] if subtitles else rest
+    score = ""
     if _DEGREE.search(lead) and other and not _DEGREE.search(other):
         # degree first, school under it: swap them
-        lead, other = re.split(r"\s+·\s+", other, maxsplit=1)[0], lead
+        lead, other = other, lead
         if subtitles:
             subtitles[0] = other
         else:
             rest = other
-    institution, _, location = re.split(r"\s+·\s+|,\s+", lead, maxsplit=1)[0], "", ""
-    place = re.split(r"\s+·\s+|,\s+", lead, maxsplit=1)
+    # "School, City · CGPA 8.4": pull the marks out first, then split school from place
+    pieces = [piece for piece in re.split(r"\s+·\s+|\s+\|\s+", lead) if piece]
+    kept = []
+    for piece in pieces:
+        if not score and _SCORE.search(piece) and len(piece.split()) <= 6:
+            score = piece.strip(" ,;")
+        else:
+            kept.append(piece)
+    place = re.split(r"\s+·\s+|,\s+", " · ".join(kept), maxsplit=1)
+    institution = place[0]
     location = place[1] if len(place) > 1 else ""
     degree = subtitles[0] if subtitles else rest
     details = [*subtitles[1:], *points]
     if subtitles and rest:
         details.insert(0, rest)
+    for line in list(details):
+        if not score and _SCORE.search(line) and len(line.split()) <= 6:
+            score = line.strip(" ,;|")
+            details.remove(line)
+            break
     return {
         "institution": institution,
         "location": location,
         "degree": degree,
         "startDate": start,
         "endDate": end,
+        "score": score,
         "details": details,
     }
+
+
+def _split_outside_brackets(text: str) -> list[str]:
+    pieces, depth, current = [], 0, ""
+    for char in text:
+        depth += char == "("
+        depth -= char == ")"
+        if char in ",·|" and depth <= 0:
+            pieces.append(current)
+            current = ""
+        else:
+            current += char
+    return [*pieces, current]
 
 
 def _languages(rows: list[Row]) -> list[dict]:
     """`Hindi (Native), English (Fluent)` or one language per line, `Hindi – Native`."""
     items = []
     for row in rows:
-        for piece in re.split(r",|·|\|", row.text):
+        for piece in _split_outside_brackets(row.text):
             piece = piece.strip(" •-")
             if not piece:
                 continue
             match = re.match(r"^(.+?)\s*\((.+)\)$", piece) or re.match(r"^(.+?)\s*(?:–|—|-|:)\s*(.+)$", piece)
             name, level = (match.group(1), match.group(2)) if match else (piece, "")
-            items.append({"title": name.strip(), "level": level.strip()})
+            parts = [w.strip() for w in re.split(r"[;,/&]|\band\b", level) if w.strip()]
+            abilities = [a for a in ("speak", "read", "write") if any(a in p.lower() for p in parts)]
+            if abilities:
+                level = " ".join(p for p in parts if not any(a in p.lower() for a in abilities))
+            item = {"title": name.strip(), "level": level.strip()}
+            if abilities:
+                item["abilities"] = abilities
+            items.append(item)
     return items
 
 

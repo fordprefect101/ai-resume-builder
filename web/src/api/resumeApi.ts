@@ -102,6 +102,20 @@ export async function setTemplate(sessionId: string, templateId: string): Promis
   return parseOk(res, 'Could not change the template')
 }
 
+export async function setPersonalDetails(
+  sessionId: string,
+  personalDetails: Record<string, string>,
+  declaration: { include: boolean; text: string; place: string }
+): Promise<ResumeResponse> {
+  const res = await fetch(`${API_BASE}/resume/${encodeURIComponent(sessionId)}/personal-details`, {
+    ...creds,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ personalDetails, declaration }),
+  })
+  return parseOk(res, 'Could not save personal details')
+}
+
 export type ImportResponse = ResumeResponse & { needsReview?: string[] }
 
 export async function importResumePdf(file: File): Promise<ImportResponse> {

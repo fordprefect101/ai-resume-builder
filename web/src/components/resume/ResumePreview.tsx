@@ -116,7 +116,7 @@ function ResumeItemView({
       <article className="resume-item">
         <ItemHeader
           primary={text(item.degree)}
-          secondary={[text(item.institution), text(item.location)]
+          secondary={[text(item.institution), text(item.location), text(item.score)]
             .filter(Boolean)
             .join(' · ')}
           meta={dateRange(item)}
@@ -168,6 +168,17 @@ export function ResumePreview({ payload, variantId = null }: Props) {
   const sectionOrder = orderSections(view.sectionOrder, template)
   const title = 'title' in view ? view.title : payload.resume.title
   const contact = [basics.email, basics.phone, basics.location].filter(Boolean)
+  const personal = payload.personalDetails ?? {}
+  const personalCandidates: Array<[string, string | undefined]> = [
+    ['Date of birth', personal.dateOfBirth],
+    ["Father's name", personal.fatherName],
+    ['Gender', personal.gender],
+    ['Marital status', personal.maritalStatus],
+    ['Nationality', personal.nationality],
+  ]
+  const personalRows = personalCandidates.filter(
+    (row): row is [string, string] => Boolean(row[1])
+  )
   const skillsBlock = skills.length > 0 && (
     <section className="resume-section">
       <h2>Skills</h2>
@@ -217,13 +228,9 @@ export function ResumePreview({ payload, variantId = null }: Props) {
         if (sectionKey === 'languages') {
           return (
             <section className="resume-section" key={sectionKey}>
-              <h2>{section.title}</h2>
+              <h2>{template.sectionTitles?.[sectionKey] ?? section.title}</h2>
               <p>
-                {items
-                  .map((item) =>
-                    text(item.level) ? `${text(item.title)} (${text(item.level)})` : text(item.title)
-                  )
-                  .join(' · ')}
+                {items.map((item) => languageLine(item)).join(' · ')}
               </p>
             </section>
           )
@@ -231,7 +238,7 @@ export function ResumePreview({ payload, variantId = null }: Props) {
 
         return (
           <section className="resume-section" key={sectionKey}>
-            <h2>{section.title}</h2>
+            <h2>{template.sectionTitles?.[sectionKey] ?? section.title}</h2>
             {items.map((item) => (
               <ResumeItemView
                 key={item.id}
@@ -244,6 +251,47 @@ export function ResumePreview({ payload, variantId = null }: Props) {
       })}
 
       {template.skillsPosition === 'bottom' && skillsBlock}
+
+      {template.personalDetails && personalRows.length > 0 && (
+        <section className="resume-section resume-personal">
+          <h2>Personal details</h2>
+          <dl>
+            {personalRows.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
+      {template.declaration && payload.declaration?.include && (
+        <section className="resume-section resume-declaration">
+          <h2>Declaration</h2>
+          <p>{payload.declaration.text}</p>
+          <div className="resume-signature">
+            <span>
+              Place: {payload.declaration.place || '__________'}
+              <br />
+              Date: {today()}
+            </span>
+            <span>({basics.fullName || 'Signature'})</span>
+          </div>
+        </section>
+      )}
     </div>
   )
+}
+
+function languageLine(item: ResumeItem): string {
+  const abilities = list(item.abilities)
+  const extra = [text(item.level), abilities.join(', ')].filter(Boolean).join('; ')
+  return extra ? `${text(item.title)} (${extra})` : text(item.title)
+}
+
+function today(): string {
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`
 }

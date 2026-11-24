@@ -17,6 +17,7 @@ import {
   importResumePdf,
   setCareerField,
   setTemplate,
+  setPersonalDetails,
 } from './api/resumeApi'
 import { AuthModal } from './components/auth'
 import { LandingScreen } from './components/landing'
@@ -298,6 +299,19 @@ function App() {
       handlePayloadUpdate(data.payload, data.version)
     } catch (err) {
       setStatus(err instanceof Error ? err.message : 'Could not change the template')
+    }
+  }
+
+  async function handleSavePersonalDetails(
+    personalDetails: Record<string, string>,
+    declaration: { include: boolean; text: string; place: string }
+  ) {
+    try {
+      const data = await setPersonalDetails(sessionIdRef.current, personalDetails, declaration)
+      handlePayloadUpdate(data.payload, data.version)
+      setStatus('Personal details saved')
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : 'Could not save personal details')
     }
   }
 
@@ -701,6 +715,7 @@ function App() {
       onToggleItem={handleToggleItem}
       onCareerFieldChange={handleCareerField}
       onTemplateChange={handleTemplate}
+      onSavePersonalDetails={handleSavePersonalDetails}
       onStartVoice={() => handleStartVoice()}
       onStopVoice={handleStopVoice}
       onSaveToAccount={handleSaveToAccount}

@@ -1653,6 +1653,95 @@
   color: var(--tpl-accent);
 }
 
+.personal-details-form {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) var(--space-5) 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+
+.personal-details-form h3 {
+  margin: 0;
+}
+
+.personal-details-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.personal-details-form .personal-details-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.personal-details-form button {
+  justify-self: start;
+}
+
+.resume-personal dl {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+
+.resume-personal dl > div {
+  display: flex;
+  gap: 8px;
+}
+
+.resume-personal dt {
+  min-width: 130px;
+  font-weight: 600;
+}
+
+.resume-personal dd {
+  margin: 0;
+}
+
+.resume-signature {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 14px;
+}
+
+.tpl-india-private {
+  --tpl-accent: #9a3412;
+}
+
+.tpl-india-private .resume-header {
+  border-bottom: 2px solid var(--tpl-accent);
+  text-align: left;
+}
+
+.tpl-india-private .resume-header nav {
+  justify-content: flex-start;
+}
+
+.tpl-india-private .resume-section > h2 {
+  color: var(--tpl-accent);
+}
+
+.tpl-india-govt {
+  font-family: 'Times New Roman', Georgia, serif;
+}
+
+.tpl-india-govt .resume-header h1 {
+  font-family: 'Times New Roman', Georgia, serif;
+  text-transform: uppercase;
+}
+
+.tpl-india-govt .resume-section > h2 {
+  font-family: 'Times New Roman', Georgia, serif;
+  padding: 2px 6px;
+  border-bottom: none;
+  background: #e5e7eb;
+}
+
 @media print {
   .tpl-us-one-page {
     font-size: 10pt;
