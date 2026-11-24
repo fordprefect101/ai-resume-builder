@@ -22,6 +22,14 @@ _ROLE = re.compile(
     r"president|secretary|treasurer|teacher|nurse|accountant|executive|representative)\b",
     re.IGNORECASE,
 )
+_DEGREE = re.compile(
+    r"\b(bachelor|master|doctor|diploma|certificate|associate|ph\.?\s?d|mba|bba|bca|mca|"
+    r"b\.?\s?(?:tech|e|sc|com|a|ed|pharm|arch|des)|m\.?\s?(?:tech|e|sc|com|a|ed|pharm|arch|des|s|d)|"
+    r"hsc|ssc|class\s+(?:x|xii|10|12)|1[02]th|higher secondary|senior secondary|matriculation|"
+    r"a[- ]levels?|gcse|high school diploma)\b",
+    re.IGNORECASE,
+)
+_LIST_SPLIT = re.compile(r"\s*(?:,|·|•|\||\s\+\s|;)\s*")
 _PLACE = re.compile(r"^[A-Z][\w .'-]*,\s*[A-Z][\w .'-]*$|^remote$", re.IGNORECASE)
 _BULLET_MARKS = {"•", "●", "▪", "◦", "‣", "·", "-", "–", "*"}
 _LINK_WORDS = {"github", "link", "live", "demo", "code", "website"}
@@ -273,7 +281,13 @@ def _technologies(text: str) -> list[str]:
     words = text.split()
     if words and words[-1].lower() in _LINK_WORDS:
         words = words[:-1]
-    return [t.strip() for t in re.split(r",|\s\+\s|\|", " ".join(words)) if t.strip()]
+    return [t.strip() for t in _LIST_SPLIT.split(" ".join(words)) if t.strip()]
+
+
+def _looks_like_list(text: str) -> bool:
+    """`Go · Redis` or `Python, FastAPI` rather than a sentence."""
+    pieces = [piece for piece in _LIST_SPLIT.split(text) if piece]
+    return len(pieces) >= 2 and all(len(piece.split()) <= 4 for piece in pieces)
 
 
 def _clean_subtitles(subtitles: list[str], start: str, end: str) -> tuple[list[str], str, str]:
@@ -318,11 +332,14 @@ def _experience_item(entry: dict) -> dict:
 def _project_item(entry: dict) -> dict:
     lead, rest, start, end = _split_entry_line(entry["row"])
     links = [u for u in entry["row"].links if not u.lower().startswith("mailto:")]
+    subtitles = list(entry["subtitles"])
+    if not rest and subtitles and _looks_like_list(subtitles[0]):
+        rest = subtitles.pop(0)  # tools on their own line under the name
     return {
         "name": lead,
         "technologies": _technologies(rest),
         "url": links[0] if links else "",
-        "description": " ".join(entry["subtitles"]),
+        "description": " ".join(subtitles),
         "startDate": start,
         "endDate": end,
         "bullets": entry["points"],
@@ -332,7 +349,17 @@ def _project_item(entry: dict) -> dict:
 def _education_item(entry: dict) -> dict:
     lead, rest, start, end = _split_entry_line(entry["row"])
     subtitles, start, end = _clean_subtitles(entry["subtitles"], start, end)
-    institution, _, location = lead.partition(", ")
+    other = subtitles[0] if subtitles else rest
+    if _DEGREE.search(lead) and other and not _DEGREE.search(other):
+        # degree first, school under it: swap them
+        lead, other = re.split(r"\s+·\s+", other, maxsplit=1)[0], lead
+        if subtitles:
+            subtitles[0] = other
+        else:
+            rest = other
+    institution, _, location = re.split(r"\s+·\s+|,\s+", lead, maxsplit=1)[0], "", ""
+    place = re.split(r"\s+·\s+|,\s+", lead, maxsplit=1)
+    location = place[1] if len(place) > 1 else ""
     degree = subtitles[0] if subtitles else rest
     details = [*subtitles[1:], *entry["points"]]
     if subtitles and rest:
@@ -364,7 +391,10 @@ def _languages(rows: list[Row]) -> list[dict]:
 def _listed_item(section: str, entry: dict) -> dict:
     """One-line entries: a certification or a publication, with whatever follows it."""
     lead, rest, start, end = _split_entry_line(entry["row"])
-    extra = " ".join([*entry["subtitles"], *entry["points"]])
+    subtitles = list(entry["subtitles"])
+    if not rest and subtitles:
+        rest = subtitles.pop(0)  # issuer or venue on its own line under the title
+    extra = " ".join([*subtitles, *entry["points"]])
     if section == "certifications":
         return {"title": lead, "issuer": rest, "date": end or start, "description": extra}
     return {"title": lead, "venue": rest, "date": end or start, "description": extra}

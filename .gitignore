@@ -12,3 +12,4 @@ api/logs/
 **/__pycache__/
 *.py[cod]
 .pytest_cache/
+web/template-check-out/

@@ -42,6 +42,7 @@ from contact import lookups as contact_lookups
 from contact import project_links
 from contact import status as contact_status
 from traces import get_trace, log_trace
+from templates import TEMPLATE_IDS
 from writing import analyst as writing_analyst
 from writing import pipeline as writing_pipeline
 from writing import records as writing_records
@@ -642,6 +643,33 @@ def recheck_contact_details(
 
 class CareerFieldBody(BaseModel):
     field: str
+
+
+class TemplateBody(BaseModel):
+    templateId: str
+
+
+@app.patch("/resume/{session_id}/template")
+def set_template(session_id: str, body: TemplateBody, request: Request):
+    """Save the template the person picked. It changes the layout only, never the content."""
+    if body.templateId not in TEMPLATE_IDS:
+        raise HTTPException(status_code=400, detail="Unknown template")
+    with psycopg.connect(DATABASE_URL) as conn:
+        with conn.cursor() as cur:
+            row = load_snapshot(cur, session_id, get_current_user(request))
+            previous = normalize_payload(row[1])
+            if previous.get("templateId") == body.templateId:
+                return {"sessionId": row[0], "payload": previous, "version": row[2]}
+            saved = _save_payload(
+                cur,
+                session_id,
+                previous,
+                {**previous, "templateId": body.templateId},
+                operations=[{"type": "TOOL", "tool": "set_template", "templateId": body.templateId}],
+                summary="Template changed",
+            )
+        conn.commit()
+    return {"sessionId": saved[0], "payload": saved[1], "version": saved[2]}
 
 
 @app.get("/career-fields")

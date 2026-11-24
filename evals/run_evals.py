@@ -2178,6 +2178,24 @@ def test_career_fields_match() -> bool:
     return ok
 
 
+def test_templates_match() -> bool:
+    """The website's templates and the server's allowed list are the same."""
+    import templates
+
+    web = (ROOT / "web" / "src" / "templates" / "templates.ts").read_text()
+    offered = re.findall(r"^\s+id: '([a-z0-9-]+)',", web, flags=re.MULTILINE)
+    problems = []
+    if offered != list(templates.TEMPLATE_IDS):
+        problems.append(f"website={offered}, server={list(templates.TEMPLATE_IDS)}")
+    if templates.DEFAULT_TEMPLATE_ID not in templates.TEMPLATE_IDS:
+        problems.append("default template is not in the list")
+    if "DEFAULT_TEMPLATE_ID = 'classic'" not in web:
+        problems.append("the website's default differs")
+    ok = not problems
+    print(f"templates_match: {'PASS' if ok else 'FAIL'} (templates={len(offered)}, problems={problems})")
+    return ok
+
+
 def test_daily_limits() -> bool:
     """Counting, the limit, the reset, and that every paid endpoint goes through the counter."""
     from datetime import datetime, timezone
@@ -4741,6 +4759,7 @@ def main() -> int:
         test_pdf_instant_import,
         test_trace_needs_resume_access,
         test_career_fields_match,
+        test_templates_match,
         test_own_key,
         test_example_record_is_current,
         test_env_example_lists_settings,

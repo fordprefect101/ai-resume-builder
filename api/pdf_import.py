@@ -392,7 +392,7 @@ def _split_commas(text: str) -> list[str]:
     for char in text:
         depth += char == "("
         depth -= char == ")"
-        if char == "," and depth <= 0:
+        if char in ",·|•;" and depth <= 0:
             values.append(current)
             current = ""
         else:
@@ -408,7 +408,7 @@ def _parse_skills(section: str) -> list[str]:
         line = line.strip()
         if ":" in line:
             values = _split_commas(line.split(":", 1)[1])
-        elif "," in line:
+        elif "," in line or "·" in line or "|" in line or "•" in line:
             values = _split_commas(line)
         else:
             continue

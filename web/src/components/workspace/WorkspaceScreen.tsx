@@ -4,6 +4,7 @@ import type { BasicsInput, ResumePayload } from '../../types/resume'
 import { ResumeEditor, ResumePreview, type RewriteControls } from '../resume'
 import { AI_DATA_NOTICE } from '../AiDataNotice'
 import { CAREER_FIELDS } from '../../api/resumeApi'
+import { TEMPLATES, templateById } from '../../templates/templates'
 import { IntelligencePanel } from '../intelligence'
 import { VoiceOrb, type VoiceMood } from '../voice'
 
@@ -27,6 +28,7 @@ type Props = {
   onMoveItem: (section: string, itemId: string, direction: -1 | 1) => void
   onToggleItem: (section: string, itemId: string, included: boolean) => void
   onCareerFieldChange: (field: string) => void
+  onTemplateChange: (templateId: string) => void
   onStartVoice: () => void
   onStopVoice: () => void
   onSaveToAccount: () => void
@@ -64,6 +66,7 @@ export function WorkspaceScreen({
   onMoveItem,
   onToggleItem,
   onCareerFieldChange,
+  onTemplateChange,
   onStartVoice,
   onStopVoice,
   onSaveToAccount,
@@ -185,6 +188,24 @@ export function WorkspaceScreen({
               <p className="eyebrow">Live preview</p>
               <h2>Your document</h2>
             </div>
+            <label className="template-picker">
+              <span>Template</span>
+              <select
+                value={templateById(payload.templateId).id}
+                onChange={(event) => onTemplateChange(event.target.value)}
+              >
+                {(['General', 'Industry'] as const).map((group) => (
+                  <optgroup key={group} label={group}>
+                    {TEMPLATES.filter((t) => t.group === group).map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+              <small>{templateById(payload.templateId).description}</small>
+            </label>
             <span>{activeVariantId ? 'Variant view' : 'Default view'}</span>
           </div>
           <div className="paper-stage">

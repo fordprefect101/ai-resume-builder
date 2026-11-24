@@ -92,6 +92,16 @@ export async function setCareerField(sessionId: string, field: string): Promise<
   return parseOk(res, 'Could not save your field')
 }
 
+export async function setTemplate(sessionId: string, templateId: string): Promise<ResumeResponse> {
+  const res = await fetch(`${API_BASE}/resume/${encodeURIComponent(sessionId)}/template`, {
+    ...creds,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ templateId }),
+  })
+  return parseOk(res, 'Could not change the template')
+}
+
 export type ImportResponse = ResumeResponse & { needsReview?: string[] }
 
 export async function importResumePdf(file: File): Promise<ImportResponse> {

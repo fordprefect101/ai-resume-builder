@@ -1,5 +1,6 @@
 import type { ResumeItem, ResumePayload, ResumeProject } from '../../types/resume'
 import { activeProjects, activeVariantView } from '../../types/resume'
+import { orderSections, templateById } from '../../templates/templates'
 
 type Props = {
   payload: ResumePayload
@@ -162,12 +163,24 @@ function ResumeItemView({
 export function ResumePreview({ payload, variantId = null }: Props) {
   const { basics, skills, sections } = payload.inventory
   const view = activeVariantView(payload, variantId)
-  const { includedIds, sectionOrder, summary } = view
+  const { includedIds, summary } = view
+  const template = templateById(payload.templateId)
+  const sectionOrder = orderSections(view.sectionOrder, template)
   const title = 'title' in view ? view.title : payload.resume.title
   const contact = [basics.email, basics.phone, basics.location].filter(Boolean)
+  const skillsBlock = skills.length > 0 && (
+    <section className="resume-section">
+      <h2>Skills</h2>
+      <p>{skills.join(' · ')}</p>
+    </section>
+  )
 
   return (
-    <div className="resume-paper" aria-label="Live resume preview">
+    <div
+      className={`resume-paper tpl-${template.id}`}
+      data-template={template.id}
+      aria-label="Live resume preview"
+    >
       <header className="resume-header">
         <h1>{basics.fullName || 'Your Name'}</h1>
         {title && title !== 'General Resume' && (
@@ -187,17 +200,12 @@ export function ResumePreview({ payload, variantId = null }: Props) {
 
       {summary && (
         <section className="resume-section">
-          <h2>Summary</h2>
+          <h2>{template.summaryLabel}</h2>
           <p>{summary}</p>
         </section>
       )}
 
-      {skills.length > 0 && (
-        <section className="resume-section">
-          <h2>Skills</h2>
-          <p>{skills.join(' · ')}</p>
-        </section>
-      )}
+      {template.skillsPosition === 'top' && skillsBlock}
 
       {sectionOrder.map((sectionKey) => {
         const section = sections[sectionKey]
@@ -234,6 +242,8 @@ export function ResumePreview({ payload, variantId = null }: Props) {
           </section>
         )
       })}
+
+      {template.skillsPosition === 'bottom' && skillsBlock}
     </div>
   )
 }

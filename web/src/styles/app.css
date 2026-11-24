@@ -1315,3 +1315,134 @@
   background: var(--surface-raised);
   color: var(--ink);
 }
+
+/* ---- Template picker ---- */
+.template-picker {
+  display: grid;
+  gap: 2px;
+  max-width: 280px;
+  font-size: 12px;
+}
+
+.template-picker span {
+  font-weight: 600;
+}
+
+.template-picker select {
+  min-height: 30px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--ink);
+}
+
+.template-picker small {
+  color: var(--muted);
+}
+
+/* ---- Templates. Classic is the base look above; each block changes only what differs. ---- */
+.tpl-modern {
+  --tpl-accent: #0f766e;
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+}
+
+.tpl-modern .resume-header {
+  border-bottom: none;
+  text-align: left;
+}
+
+.tpl-modern .resume-header h1 {
+  color: var(--tpl-accent);
+  font-size: 28px;
+}
+
+.tpl-modern .resume-header nav {
+  justify-content: flex-start;
+}
+
+.tpl-modern .resume-header a {
+  color: var(--tpl-accent);
+}
+
+.tpl-modern .resume-section > h2 {
+  padding: 0 0 0 8px;
+  border-bottom: none;
+  border-left: 3px solid var(--tpl-accent);
+  color: var(--tpl-accent);
+  letter-spacing: 0.06em;
+}
+
+.tpl-us-one-page {
+  padding: 40px 48px;
+  font-size: 11px;
+  line-height: 1.32;
+}
+
+.tpl-us-one-page .resume-header {
+  padding-bottom: 8px;
+  border-bottom-width: 1px;
+}
+
+.tpl-us-one-page .resume-header h1 {
+  margin-bottom: 2px;
+  font-size: 24px;
+}
+
+.tpl-us-one-page .resume-section {
+  margin-top: 10px;
+}
+
+.tpl-us-one-page .resume-section > h2 {
+  margin-bottom: 5px;
+  font-size: 11.5px;
+}
+
+.tpl-us-one-page .resume-item {
+  margin-bottom: 7px;
+}
+
+.tpl-us-one-page .resume-item ul {
+  margin-top: 2px;
+}
+
+.tpl-student {
+  --tpl-accent: #1d4ed8;
+}
+
+.tpl-student .resume-header {
+  border-bottom: 3px double #1f2937;
+}
+
+.tpl-student .resume-section > h2 {
+  color: var(--tpl-accent);
+  border-bottom-color: var(--tpl-accent);
+}
+
+.tpl-software {
+  --tpl-accent: #334155;
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+}
+
+.tpl-software .resume-header {
+  border-bottom: none;
+  text-align: left;
+}
+
+.tpl-software .resume-header nav {
+  justify-content: flex-start;
+}
+
+.tpl-software .resume-header h1 {
+  font-size: 26px;
+}
+
+.tpl-software .resume-section > h2 {
+  border-bottom: 2px solid var(--tpl-accent);
+  letter-spacing: 0.04em;
+}
+
+@media print {
+  .tpl-us-one-page {
+    font-size: 10pt;
+  }
+}

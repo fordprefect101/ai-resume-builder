@@ -16,6 +16,7 @@ import {
   startIntake,
   importResumePdf,
   setCareerField,
+  setTemplate,
 } from './api/resumeApi'
 import { AuthModal } from './components/auth'
 import { LandingScreen } from './components/landing'
@@ -288,6 +289,15 @@ function App() {
       setStatus('Field saved. New and rewritten points will follow it.')
     } catch (err) {
       setStatus(err instanceof Error ? err.message : 'Could not save your field')
+    }
+  }
+
+  async function handleTemplate(templateId: string) {
+    try {
+      const data = await setTemplate(sessionIdRef.current, templateId)
+      handlePayloadUpdate(data.payload, data.version)
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : 'Could not change the template')
     }
   }
 
@@ -690,6 +700,7 @@ function App() {
       onMoveItem={handleMoveItem}
       onToggleItem={handleToggleItem}
       onCareerFieldChange={handleCareerField}
+      onTemplateChange={handleTemplate}
       onStartVoice={() => handleStartVoice()}
       onStopVoice={handleStopVoice}
       onSaveToAccount={handleSaveToAccount}

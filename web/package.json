@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "check:render": "node render-check.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:templates": "node template-check.mjs"
   },
   "dependencies": {
     "react": "^19.2.8",

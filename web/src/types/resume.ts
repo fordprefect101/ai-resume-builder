@@ -77,6 +77,7 @@ export type ResumeSection = {
 export type ResumePayload = {
   schemaVersion: 3 | 4 | 5
   careerField?: string
+  templateId?: string
   intake?: {
     status?: string
     basicsVerified?: boolean
