@@ -1742,6 +1742,130 @@
   background: #e5e7eb;
 }
 
+.tpl-academic {
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.tpl-academic .resume-header {
+  border-bottom: 1px solid #1f2937;
+}
+
+.tpl-academic .resume-header h1,
+.tpl-academic .resume-section > h2 {
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.tpl-academic .resume-section > h2 {
+  border-bottom: none;
+  font-variant: small-caps;
+  text-transform: none;
+  letter-spacing: 0.04em;
+  font-size: 15px;
+}
+
+.tpl-legal {
+  font-family: 'Times New Roman', Georgia, serif;
+}
+
+.tpl-legal .resume-header h1,
+.tpl-legal .resume-section > h2 {
+  font-family: 'Times New Roman', Georgia, serif;
+}
+
+.tpl-legal .resume-header {
+  border-bottom: 3px double #111827;
+}
+
+.tpl-legal .resume-section > h2 {
+  text-align: center;
+  border-bottom: none;
+  letter-spacing: 0.14em;
+}
+
+.tpl-hospitality {
+  --tpl-accent: #c2410c;
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+}
+
+.tpl-hospitality .resume-header {
+  border-bottom: none;
+  padding-bottom: 6px;
+}
+
+.tpl-hospitality .resume-header h1 {
+  color: var(--tpl-accent);
+}
+
+.tpl-hospitality .resume-section > h2 {
+  display: inline-block;
+  padding: 2px 10px;
+  border-bottom: none;
+  border-radius: 999px;
+  background: #fff7ed;
+  color: var(--tpl-accent);
+}
+
+.tpl-creative {
+  --tpl-accent: #0f172a;
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+}
+
+.tpl-creative .resume-header {
+  border-bottom: none;
+  text-align: left;
+}
+
+/* Contact details and links share one line, above both columns. */
+.tpl-creative .resume-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 12px;
+}
+
+.tpl-creative .resume-header h1 {
+  flex-basis: 100%;
+}
+
+.tpl-creative .resume-header nav {
+  justify-content: flex-start;
+  margin-top: 0;
+}
+
+.tpl-creative .resume-header h1 {
+  font-size: 34px;
+  letter-spacing: -0.01em;
+}
+
+.resume-columns {
+  display: grid;
+  grid-template-columns: 30% 1fr;
+  gap: 28px;
+  margin-top: 8px;
+}
+
+.resume-aside {
+  padding-right: 18px;
+  border-right: 1px solid #e5e7eb;
+}
+
+.resume-aside .resume-section:first-child,
+.resume-main .resume-section:first-child {
+  margin-top: 0;
+}
+
+.tpl-creative .resume-section > h2 {
+  border-bottom: none;
+  color: var(--tpl-accent);
+  font-size: 12px;
+  letter-spacing: 0.16em;
+}
+
+.resume-aside .resume-item-heading {
+  display: grid;
+  gap: 2px;
+}
+
 @media print {
   .tpl-us-one-page {
     font-size: 10pt;

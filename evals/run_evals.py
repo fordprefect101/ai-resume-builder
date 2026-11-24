@@ -2191,6 +2191,16 @@ def test_templates_match() -> bool:
         problems.append("default template is not in the list")
     if "DEFAULT_TEMPLATE_ID = 'classic'" not in web:
         problems.append("the website's default differs")
+    # Every heading a template prints must be one the PDF import recognises, or a
+    # re-uploaded resume would file that section under the one before it.
+    import pdf_import
+
+    printed = set(re.findall(r"summaryLabel: '([^']+)'", web))
+    for block in re.findall(r"sectionTitles: \{([^}]*)\}", web):
+        printed |= set(re.findall(r"'([^']+)'(?=\s*[,}]|$)", block)) - {"languages", "experience", "achievements", "certifications"}
+    for heading in sorted(printed):
+        if heading.lower() not in pdf_import._HEADINGS:
+            problems.append(f"the import does not know the heading {heading!r}")
     ok = not problems
     print(f"templates_match: {'PASS' if ok else 'FAIL'} (templates={len(offered)}, problems={problems})")
     return ok

@@ -186,39 +186,15 @@ export function ResumePreview({ payload, variantId = null }: Props) {
     </section>
   )
 
-  return (
-    <div
-      className={`resume-paper tpl-${template.id}`}
-      data-template={template.id}
-      aria-label="Live resume preview"
-    >
-      <header className="resume-header">
-        <h1>{basics.fullName || 'Your Name'}</h1>
-        {title && title !== 'General Resume' && (
-          <p className="resume-variant-title">{title}</p>
-        )}
-        {contact.length > 0 && <p>{contact.join(' · ')}</p>}
-        {(basics.links ?? []).length > 0 && (
-          <nav aria-label="Profile links">
-            {(basics.links ?? []).map((link, index) => (
-              <a key={`${link.label ?? 'link'}-${link.url ?? index}`} href={link.url}>
-                {link.label || link.url}
-              </a>
-            ))}
-          </nav>
-        )}
-      </header>
+  const sidebar = template.sidebar ?? []
+  const summaryBlock = (
+    <section className="resume-section">
+      <h2>{template.summaryLabel}</h2>
+      <p>{summary}</p>
+    </section>
+  )
+  const renderSection = (sectionKey: string) => {
 
-      {summary && (
-        <section className="resume-section">
-          <h2>{template.summaryLabel}</h2>
-          <p>{summary}</p>
-        </section>
-      )}
-
-      {template.skillsPosition === 'top' && skillsBlock}
-
-      {sectionOrder.map((sectionKey) => {
         const section = sections[sectionKey]
         if (!section) return null
         const visible = new Set(includedIds[sectionKey] ?? [])
@@ -248,7 +224,49 @@ export function ResumePreview({ payload, variantId = null }: Props) {
             ))}
           </section>
         )
-      })}
+      }
+
+  return (
+    <div
+      className={`resume-paper tpl-${template.id}`}
+      data-template={template.id}
+      aria-label="Live resume preview"
+    >
+      <header className="resume-header">
+        <h1>{basics.fullName || 'Your Name'}</h1>
+        {title && title !== 'General Resume' && (
+          <p className="resume-variant-title">{title}</p>
+        )}
+        {contact.length > 0 && <p>{contact.join(' · ')}</p>}
+        {(basics.links ?? []).length > 0 && (
+          <nav aria-label="Profile links">
+            {(basics.links ?? []).map((link, index) => (
+              <a key={`${link.label ?? 'link'}-${link.url ?? index}`} href={link.url}>
+                {link.label || link.url}
+              </a>
+            ))}
+          </nav>
+        )}
+      </header>
+
+      {summary && !sidebar.length && summaryBlock}
+
+      {template.skillsPosition === 'top' && !template.sidebar?.includes('skills') && skillsBlock}
+
+      {sidebar.length > 0 ? (
+        <div className="resume-columns">
+          <aside className="resume-aside">
+            {sidebar.includes('skills') && skillsBlock}
+            {sectionOrder.filter((key) => sidebar.includes(key)).map(renderSection)}
+          </aside>
+          <div className="resume-main">
+            {summary && summaryBlock}
+            {sectionOrder.filter((key) => !sidebar.includes(key)).map(renderSection)}
+          </div>
+        </div>
+      ) : (
+        sectionOrder.map(renderSection)
+      )}
 
       {template.skillsPosition === 'bottom' && skillsBlock}
 

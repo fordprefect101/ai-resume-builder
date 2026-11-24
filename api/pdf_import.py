@@ -9,7 +9,7 @@ from io import BytesIO
 from dotenv import load_dotenv
 from pypdf import PdfReader
 
-from pdf_layout import has_two_columns, parse_entries, read_rows, split_by_headings
+from pdf_layout import has_two_columns, join_wrapped_lines, parse_entries, read_rows, split_by_headings
 from section_registry import BUILTIN_SECTION_ORDER, CORE_SECTIONS, SECTION_REGISTRY
 
 load_dotenv()
@@ -255,6 +255,13 @@ MIN_CAPTURED = 0.9
 INSTANT_MIN_CAPTURED = 0.95
 
 _HEADINGS = {
+    "research interests": "summary", "teaching profile": "summary", "personal statement": "summary",
+    "research and teaching experience": "experience", "research experience": "experience",
+    "academic positions": "experience", "academic appointments": "experience",
+    "awards and grants": "achievements", "grants and awards": "achievements", "grants": "achievements",
+    "awards": "achievements", "fellowships": "achievements",
+    "bar admissions and licences": "certifications", "bar admissions and licenses": "certifications",
+    "bar admissions": "certifications", "admissions": "certifications",
     # Read but not imported: these belong in the personal details form, never in a section.
     "personal details": "personal", "personal information": "personal",
     "personal profile": "personal", "personal data": "personal", "declaration": "declaration",
@@ -408,7 +415,7 @@ def _split_commas(text: str) -> list[str]:
 def _parse_skills(section: str) -> list[str]:
     """`Category: a, b, c` lines. PDF line wraps can leave label fragments, which are skipped."""
     skills: list[str] = []
-    for line in section.splitlines():
+    for line in join_wrapped_lines(section.splitlines()):
         line = line.strip()
         if ":" in line:
             values = _split_commas(line.split(":", 1)[1])

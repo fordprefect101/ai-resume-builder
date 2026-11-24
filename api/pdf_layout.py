@@ -87,37 +87,47 @@ def _cluster(words: list[dict]) -> list[list[dict]]:
     return clusters
 
 
-def _find_gutter(clusters: list[list[dict]], width: float) -> float | None:
-    """The x position of an empty strip running down the page between two columns."""
+def _crosses(cluster: list[dict], x: float) -> bool:
+    before = [w for w in cluster if w["x1"] <= x - 3]
+    after = [w for w in cluster if w["x0"] >= x + 3]
+    if len(before) + len(after) < len(cluster):
+        return True
+    return bool(before and after and after[0]["x0"] - before[-1]["x1"] < 10)
+
+
+def _find_gutter(clusters: list[list[dict]], width: float) -> tuple[float, int] | None:
+    """(x of an empty strip running down the page between two columns, rows above it).
+
+    A full-width band at the top (name, contact, a profile line) may cross the strip;
+    the columns start below it.
+    """
     if len(clusters) < 8:
         return None
-    total_words = sum(len(cluster) for cluster in clusters)
-    best: tuple[int, float] | None = None
+    best: tuple[int, float, int] | None = None
     x = width * 0.25
     while x <= width * 0.75:
-        crossing = left = left_rows = right_rows = 0
-        for cluster in clusters:
-            before = [w for w in cluster if w["x1"] <= x - 3]
-            after = [w for w in cluster if w["x0"] >= x + 3]
-            left += len(before)
-            left_rows += bool(before)
-            right_rows += bool(after)
-            if len(before) + len(after) < len(cluster):
-                crossing += 1
-            elif before and after and after[0]["x0"] - before[-1]["x1"] < 10:
-                crossing += 1
-        right = total_words - left
-        if (
-            crossing <= len(clusters) * 0.1
-            and left_rows >= len(clusters) * 0.2
-            and right_rows >= len(clusters) * 0.2
-            and left >= total_words * 0.15
-            and right >= total_words * 0.25
-            and (best is None or crossing < best[0])
-        ):
-            best = (crossing, x)
+        band = 0
+        while band < len(clusters) and _crosses(clusters[band], x):
+            band += 1
+        body = clusters[band:]
+        if len(body) >= 8:
+            total_words = sum(len(cluster) for cluster in body)
+            crossing = sum(_crosses(cluster, x) for cluster in body)
+            left = sum(1 for cluster in body for w in cluster if w["x1"] <= x - 3)
+            left_rows = sum(any(w["x1"] <= x - 3 for w in cluster) for cluster in body)
+            right_rows = sum(any(w["x0"] >= x + 3 for w in cluster) for cluster in body)
+            if (
+                crossing <= len(body) * 0.1
+                and left_rows >= len(body) * 0.2
+                and right_rows >= len(body) * 0.2
+                and left >= total_words * 0.15
+                and total_words - left >= total_words * 0.25
+                and band <= len(clusters) * 0.35
+                and (best is None or (crossing, band) < (best[0], best[2]))
+            ):
+                best = (crossing, x, band)
         x += 4
-    return best[1] if best else None
+    return (best[1], best[2]) if best else None
 
 
 def _date_column(clusters: list[list[dict]], gutter: float) -> bool:
@@ -134,14 +144,23 @@ def _date_column(clusters: list[list[dict]], gutter: float) -> bool:
 def _page_clusters(words: list[dict], width: float) -> list[list[dict]]:
     """Rows in reading order. Side-by-side columns are read one after the other."""
     clusters = _cluster(words)
-    gutter = _find_gutter(clusters, width)
-    if gutter is None or _date_column(clusters, gutter):
+    found = _find_gutter(clusters, width)
+    if found is None:
         return clusters
-    left = [w for w in words if (w["x0"] + w["x1"]) / 2 < gutter]
-    right = [w for w in words if (w["x0"] + w["x1"]) / 2 >= gutter]
-    biggest = max(words, key=lambda w: w["size"])
-    first, second = (left, right) if biggest in left else (right, left)
-    return [*_cluster(first), *_cluster(second)]
+    gutter, band = found
+    body = clusters[band:]
+    if _date_column(body, gutter):
+        return clusters
+    body_words = [w for cluster in body for w in cluster]
+    left = [w for w in body_words if (w["x0"] + w["x1"]) / 2 < gutter]
+    right = [w for w in body_words if (w["x0"] + w["x1"]) / 2 >= gutter]
+    if band:
+        # Under a full-width header, read the main (wider) column first.
+        first, second = (right, left) if gutter < width / 2 else (left, right)
+    else:
+        biggest = max(words, key=lambda w: w["size"])
+        first, second = (left, right) if biggest in left else (right, left)
+    return [*clusters[:band], *_cluster(first), *_cluster(second)]
 
 
 def read_rows(file_bytes: bytes) -> list[Row]:
@@ -205,11 +224,26 @@ def has_two_columns(rows: list[Row]) -> bool:
 def split_by_headings(rows: list[Row], headings: dict[str, str]) -> dict[str, list[Row]] | None:
     parts: dict[str, list[Row]] = {"header": []}
     current = "header"
-    for row in rows:
-        label = re.sub(r"\s+", " ", row.text).strip(" :").lower()
-        if label in headings and (row.bold or row.text.isupper()):
-            current = headings[label]
+
+    def heading_of(*lines: Row) -> str | None:
+        label = re.sub(r"\s+", " ", " ".join(r.text for r in lines)).strip(" :").lower()
+        if label in headings and all(r.bold or r.text.isupper() for r in lines):
+            return headings[label]
+        return None
+
+    skip = False
+    for index, row in enumerate(rows):
+        if skip:
+            skip = False
+            continue
+        following = rows[index + 1] if index + 1 < len(rows) else None
+        # A heading wrapped onto two lines in a narrow column: "CERTIFICATIONS AND" / "LICENCES"
+        joined = heading_of(row, following) if following and not heading_of(row) else None
+        section = heading_of(row) or joined
+        if section:
+            current = section
             parts.setdefault(current, [])
+            skip = bool(joined)
         else:
             parts[current].append(row)
     if sum(section in parts for section in MAIN_SECTIONS) < 2:
@@ -431,11 +465,28 @@ def _split_outside_brackets(text: str) -> list[str]:
     return [*pieces, current]
 
 
+def join_wrapped_lines(lines: list[str]) -> list[str]:
+    """Undo wrapping in narrow columns: a line ending in a separator or inside brackets
+    carries on in the next one ("Python · Redis ·" / "Docker")."""
+    joined: list[str] = []
+    for line in lines:
+        line = line.strip()
+        if joined and (
+            joined[-1].endswith((",", "·", "|", ";", "•", "-", "("))
+            or joined[-1].count("(") > joined[-1].count(")")
+            or line.startswith("(")
+        ):
+            joined[-1] = f"{joined[-1]} {line}"
+        else:
+            joined.append(line)
+    return joined
+
+
 def _languages(rows: list[Row]) -> list[dict]:
     """`Hindi (Native), English (Fluent)` or one language per line, `Hindi – Native`."""
     items = []
-    for row in rows:
-        for piece in _split_outside_brackets(row.text):
+    for text in join_wrapped_lines([row.text for row in rows]):
+        for piece in _split_outside_brackets(text):
             piece = piece.strip(" •-")
             if not piece:
                 continue
@@ -457,6 +508,10 @@ def _listed_item(section: str, entry: dict) -> dict:
     lead, rest, start, end = _split_entry_line(entry["row"])
     subtitles = list(entry["subtitles"])
     points = list(entry["points"])
+    for line in list(subtitles):
+        if not (start or end) and _DATE_ONE.fullmatch(line.strip()):
+            start = line.strip()  # the year on a line of its own
+            subtitles.remove(line)
     if not rest and subtitles:
         rest = subtitles.pop(0)  # issuer or venue on its own line under the title
     elif not rest and points and len(points[0].split()) <= 8:

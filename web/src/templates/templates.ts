@@ -27,6 +27,8 @@ export type ResumeTemplate = {
   personalDetails?: boolean
   /** Prints the "I hereby declare" line with place, date and a signature space. */
   declaration?: boolean
+  /** Sections (and skills) placed in a side column. Two-column designs only. */
+  sidebar?: string[]
 }
 
 export const TEMPLATES: ResumeTemplate[] = [
@@ -207,6 +209,50 @@ TEMPLATES.push(
     sectionTitles: { languages: 'Languages known' },
     personalDetails: true,
     declaration: true,
+  },
+  {
+    id: 'academic',
+    name: 'Academic CV',
+    group: 'Industry',
+    markets: ['India', 'US', 'UK', 'Europe'],
+    description: 'Education and publications first; runs to as many pages as needed.',
+    leadSections: ['education', 'publications', 'experience', 'achievements'],
+    skillsPosition: 'bottom',
+    summaryLabel: 'Research interests',
+    sectionTitles: { experience: 'Research and teaching experience', achievements: 'Awards and grants' },
+  },
+  {
+    id: 'legal',
+    name: 'Legal',
+    group: 'Industry',
+    markets: ['India', 'US', 'UK', 'Europe'],
+    description: 'Formal serif layout: experience, education, then bar admissions.',
+    leadSections: ['experience', 'education', 'certifications', 'publications'],
+    skillsPosition: 'bottom',
+    summaryLabel: 'Profile',
+    sectionTitles: { certifications: 'Bar admissions and licences' },
+  },
+  {
+    id: 'hospitality',
+    name: 'Hospitality, retail and service',
+    group: 'Industry',
+    markets: ['India', 'US', 'UK', 'Europe'],
+    description: 'Friendly and short: experience, languages and certificates up front.',
+    leadSections: ['experience', 'languages', 'certifications'],
+    skillsPosition: 'top',
+    summaryLabel: 'About me',
+  },
+  {
+    id: 'creative',
+    name: 'Design and creative',
+    group: 'Industry',
+    markets: ['India', 'US', 'UK', 'Europe'],
+    description: 'Two columns with a side panel. Striking, but some screening software reads it less well.',
+    leadSections: ['experience', 'projects'],
+    skillsPosition: 'top',
+    summaryLabel: 'Profile',
+    sectionTitles: { certifications: 'Certifications' },
+    sidebar: ['skills', 'certifications', 'languages'],
   },
 )
 
