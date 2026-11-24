@@ -2119,6 +2119,54 @@ def test_pdf_instant_import() -> bool:
     return ok
 
 
+def test_trace_needs_resume_access() -> bool:
+    """An AI request record opens only with its own resume, and only for that resume's owner."""
+    import main
+    from fastapi import HTTPException
+
+    problems: list[str] = []
+    record = {"id": 5, "sessionId": "intake_owned", "requestType": "chat", "inputText": "my story", "trace": {}, "createdAt": None}
+
+    class Conn:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def cursor(self): return self
+
+    saved = (main.psycopg.connect, main.get_trace, main.load_snapshot, main.get_current_user)
+    main.psycopg.connect = lambda *a, **k: Conn()
+    main.get_trace = lambda cur, trace_id: dict(record) if trace_id == 5 else None
+
+    def owner_only(cur, session_id, user):
+        if user is None:
+            raise HTTPException(status_code=403, detail="This resume belongs to another account")
+        return (session_id, {}, 1, "owner")
+
+    main.load_snapshot = owner_only
+    try:
+        def status(trace_id, session_id, user):
+            main.get_current_user = lambda request: user
+            try:
+                main.read_trace(trace_id, session_id, request=None)
+                return 200
+            except HTTPException as err:
+                return err.status_code
+
+        if status(5, "intake_other", {"id": 1}) != 404:
+            problems.append("a record opened with the wrong resume")
+        if status(5, "intake_owned", None) != 403:
+            problems.append("a record of an account's resume opened for a stranger")
+        if status(5, "intake_owned", {"id": 1}) != 200:
+            problems.append("the owner could not open their own record")
+        if status(6, "intake_owned", {"id": 1}) != 404:
+            problems.append("a missing record did not say not found")
+    finally:
+        main.psycopg.connect, main.get_trace, main.load_snapshot, main.get_current_user = saved
+
+    ok = not problems
+    print(f"trace_needs_resume_access: {'PASS' if ok else 'FAIL'} (problems={problems})")
+    return ok
+
+
 def test_daily_limits() -> bool:
     """Counting, the limit, the reset, and that every paid endpoint goes through the counter."""
     from datetime import datetime, timezone
@@ -4677,6 +4725,7 @@ def main() -> int:
         test_free_text_lock,
         test_pdf_import_in_parts,
         test_pdf_instant_import,
+        test_trace_needs_resume_access,
         test_own_key,
         test_example_record_is_current,
         test_env_example_lists_settings,

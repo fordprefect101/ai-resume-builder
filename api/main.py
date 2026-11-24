@@ -1636,12 +1636,18 @@ def get_claim_provenance(session_id: str, claim_id: str, request: Request):
 
 
 @app.get("/traces/{trace_id}")
-def read_trace(trace_id: int, request: Request):
+def read_trace(trace_id: int, sessionId: str, request: Request):
+    """One AI request record, only for someone who can already open its resume.
+
+    Record numbers count up, so the number alone must never be enough: the caller
+    names the resume too, and the usual owner check applies to it.
+    """
     with psycopg.connect(DATABASE_URL) as conn:
         with conn.cursor() as cur:
             trace = get_trace(cur, trace_id)
-    if trace is None:
-        raise HTTPException(status_code=404, detail="trace_not_found")
+            if trace is None or trace["sessionId"] != sessionId:
+                raise HTTPException(status_code=404, detail="trace_not_found")
+            load_snapshot(cur, sessionId, get_current_user(request))
     return trace
 
 
