@@ -4773,6 +4773,10 @@ def test_google_sign_in() -> bool:
         expect("state in cookie", query.get("state"), state)
         expect("pkce", query.get("code_challenge_method"), "S256")
         expect("cookie is http-only and scoped", "HttpOnly" in cookie and "Path=/auth/google" in cookie, True)
+        os.environ["API_PUBLIC_URL"] = "https://resume.example.com/api"
+        expect("live: redirect behind /api", g.redirect_uri(), "https://resume.example.com/api/auth/google/callback")
+        expect("live: cookie path behind /api", g.cookie_path(), "/api/auth/google")
+        os.environ["API_PUBLIC_URL"] = "http://localhost:8081"
 
         now = _time.time()
         good = {"iss": "https://accounts.google.com", "aud": "cid.apps.googleusercontent.com",

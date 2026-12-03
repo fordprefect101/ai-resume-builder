@@ -69,9 +69,20 @@ def google_configured() -> bool:
     return bool(_client_id() and _client_secret())
 
 
+def _api_base() -> str:
+    return os.getenv("API_PUBLIC_URL", "http://localhost:8081").rstrip("/")
+
+
 def redirect_uri() -> str:
-    base = os.getenv("API_PUBLIC_URL", "http://localhost:8081").rstrip("/")
-    return f"{base}{STATE_PATH}/callback"
+    return f"{_api_base()}{STATE_PATH}/callback"
+
+
+def cookie_path() -> str:
+    """
+    The path the browser sees. Live, the API sits behind /api (Caddy strips it),
+    so the cookie must be on /api/auth/google or the browser never sends it back.
+    """
+    return urllib.parse.urlsplit(_api_base()).path.rstrip("/") + STATE_PATH
 
 
 def _b64url(raw: bytes) -> str:
@@ -229,14 +240,14 @@ def google_start():
         samesite="lax",
         secure=cookie_secure(),
         max_age=STATE_MINUTES * 60,
-        path=STATE_PATH,
+        path=cookie_path(),
     )
     return response
 
 
 def _back_to_app(result: str) -> RedirectResponse:
     response = RedirectResponse(f"{PUBLIC_APP_URL}/?google={result}", status_code=302)
-    response.delete_cookie(STATE_COOKIE, path=STATE_PATH)
+    response.delete_cookie(STATE_COOKIE, path=cookie_path())
     return response
 
 
