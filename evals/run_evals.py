@@ -4743,6 +4743,108 @@ def _json_text(value) -> str:
     return json.dumps(value, default=str)
 
 
+def test_google_sign_in() -> bool:
+    """Sign in with Google: start, the checks on Google's answer, and the callback."""
+    import time as _time
+    import urllib.parse as _up
+    import google_auth as g
+    from starlette.requests import Request
+
+    problems: list[str] = []
+
+    def expect(label: str, got, want) -> None:
+        if got != want:
+            problems.append(f"{label}: got {got!r}, wanted {want!r}")
+
+    saved_env = {k: os.environ.get(k) for k in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "API_PUBLIC_URL")}
+    os.environ["GOOGLE_CLIENT_ID"] = "cid.apps.googleusercontent.com"
+    os.environ["GOOGLE_CLIENT_SECRET"] = "secret"
+    os.environ["API_PUBLIC_URL"] = "http://localhost:8081"
+    originals = (g.exchange_code, g.find_or_create_user, g.issue_session, g.psycopg.connect)
+    try:
+        expect("providers", g.providers(), {"google": True})
+        res = g.google_start()
+        location = res.headers["location"]
+        query = dict(_up.parse_qsl(_up.urlsplit(location).query))
+        cookie = res.headers["set-cookie"]
+        state, nonce, verifier = cookie.split(";")[0].split("=", 1)[1].split(".")
+        expect("start goes to Google", location.startswith(g.AUTH_URL), True)
+        expect("redirect uri", query.get("redirect_uri"), "http://localhost:8081/auth/google/callback")
+        expect("state in cookie", query.get("state"), state)
+        expect("pkce", query.get("code_challenge_method"), "S256")
+        expect("cookie is http-only and scoped", "HttpOnly" in cookie and "Path=/auth/google" in cookie, True)
+
+        now = _time.time()
+        good = {"iss": "https://accounts.google.com", "aud": "cid.apps.googleusercontent.com",
+                "exp": now + 300, "nonce": nonce, "email_verified": True, "sub": "1234",
+                "email": "Asha@Example.com"}
+        expect("good token", g.check_claims(good, nonce, now), ("1234", "asha@example.com"))
+        for label, change in (
+            ("other app", {"aud": "someone-else"}),
+            ("other issuer", {"iss": "https://evil.example"}),
+            ("expired", {"exp": now - 1}),
+            ("replayed nonce", {"nonce": "old"}),
+            ("unverified email", {"email_verified": False}),
+            ("no user id", {"sub": ""}),
+        ):
+            try:
+                g.check_claims({**good, **change}, nonce, now)
+                problems.append(f"{label}: accepted")
+            except g.GoogleSignInError:
+                pass
+
+        def request(cookie_value: str | None) -> Request:
+            headers = [(b"cookie", f"{g.STATE_COOKIE}={cookie_value}".encode())] if cookie_value else []
+            return Request({"type": "http", "headers": headers, "method": "GET", "path": "/"})
+
+        def landed(resp) -> str:
+            return resp.headers["location"].split("?google=")[-1]
+
+        made: list = []
+
+        class _Conn:
+            def __enter__(self): return self
+            def __exit__(self, *exc): return False
+            def cursor(self): return self
+            def commit(self): made.append("commit")
+
+        g.exchange_code = lambda code, verifier_: {**good, "exp": _time.time() + 300}
+        g.find_or_create_user = lambda cur, sub, email: made.append((sub, email)) or "user-1"
+        g.issue_session = lambda cur, user_id: "session-token"
+        g.psycopg.connect = lambda *a, **k: _Conn()
+        cookie_value = f"{state}.{nonce}.{verifier}"
+
+        expect("person cancels at Google", landed(g.google_callback(request(cookie_value), error="access_denied")), "cancelled")
+        expect("no cookie", landed(g.google_callback(request(None), code="c", state=state)), "failed")
+        expect("state mismatch", landed(g.google_callback(request(cookie_value), code="c", state="forged")), "failed")
+        expect("nobody logged in after refusals", made, [])
+        ok = g.google_callback(request(cookie_value), code="c", state=state)
+        expect("good callback", landed(ok), "ok")
+        cookies = ok.headers.getlist("set-cookie")
+        expect("session cookie set", any(c.startswith("rb_session=session-token") for c in cookies), True)
+        expect("state cookie cleared", any(c.startswith(f"{g.STATE_COOKIE}=") and "Max-Age=0" in c for c in cookies), True)
+        expect("account looked up with Google id", made[0], ("1234", "asha@example.com"))
+
+        g.exchange_code = lambda code, verifier_: {**good, "email_verified": False}
+        made.clear()
+        expect("unverified Google email refused", landed(g.google_callback(request(cookie_value), code="c", state=state)), "failed")
+        expect("nothing saved when refused", made, [])
+
+        os.environ["GOOGLE_CLIENT_SECRET"] = ""
+        expect("providers off without settings", g.providers(), {"google": False})
+    finally:
+        g.exchange_code, g.find_or_create_user, g.issue_session, g.psycopg.connect = originals
+        for k, v in saved_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    for problem in problems:
+        print(f"    {problem}")
+    return not problems
+
+
 def main() -> int:
     tests = [
         test_contact_shape_rules,
@@ -4798,6 +4900,7 @@ def main() -> int:
         test_templates_match,
         test_hindi_numbers,
         test_own_key,
+        test_google_sign_in,
         test_example_record_is_current,
         test_env_example_lists_settings,
         test_timing_log,

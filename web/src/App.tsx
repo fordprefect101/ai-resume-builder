@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   claimResume,
+  GOOGLE_START_URL,
   getMe,
   logout,
   verifyEmail,
@@ -117,6 +118,7 @@ function App() {
     const params = new URLSearchParams(window.location.search)
     const verifyToken = params.get('verify')
     const reset = params.get('reset')
+    const google = params.get('google')
 
     async function boot() {
       if (verifyToken) {
@@ -155,15 +157,20 @@ function App() {
         setAuthOpen(true)
         window.history.replaceState({}, '', window.location.pathname)
       }
+      if (google) window.history.replaceState({}, '', window.location.pathname)
       try {
         const me = await getMe()
-        if (me) setUser(me)
+        if (me && google === 'ok') await handleAuthenticated(me)
+        else if (me) setUser(me)
+        else if (google === 'failed') setStatus('Google sign-in did not work. Try again, or use your email.')
       } catch {
         /* stay logged out */
       }
     }
 
     void boot()
+    // Runs once when the page loads; the handlers it calls only read refs and set state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   function applyPayload(nextPayload: unknown) {
@@ -575,9 +582,11 @@ function App() {
           setUser({ ...nextUser, resumeSessionId: claimed.sessionId })
         }
       } catch (err) {
+        localStorage.removeItem('pendingClaimSessionId')
         setStatus(err instanceof Error ? err.message : 'Could not save to this account')
+        if (!nextUser.resumeSessionId) return
       }
-      return
+      if (!nextUser.resumeSessionId || sessionIdRef.current === nextUser.resumeSessionId) return
     }
     if (nextUser.resumeSessionId) {
       try {
@@ -675,6 +684,12 @@ function App() {
         setResetToken('')
       }}
       onAuthenticated={handleAuthenticated}
+      onGoogle={() => {
+        // Google sends the browser back to the app; keep this visit's resume to claim.
+        const current = sessionIdRef.current
+        if (current && current !== 'demo') localStorage.setItem('pendingClaimSessionId', current)
+        window.location.assign(GOOGLE_START_URL)
+      }}
     />
   ) : null
 

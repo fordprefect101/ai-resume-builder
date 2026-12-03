@@ -20,6 +20,7 @@ import assistant_result
 from byok import OwnKeyMiddleware, install_log_redaction, redact
 from auth import ensure_auth_schema, get_current_user, load_snapshot, user_resume_session
 from auth_routes import router as auth_router
+from google_auth import router as google_router
 from chat import run_chat
 from claims import claim_provenance
 from context_selector import select_resume_context
@@ -94,6 +95,7 @@ logger = logging.getLogger("contact")
 
 app = FastAPI(lifespan=lifespan)
 app.include_router(auth_router)
+app.include_router(google_router)
 
 app.add_middleware(
     CORSMiddleware,

@@ -119,6 +119,11 @@ def login(body: EmailPasswordBody, response: Response):
                 (email,),
             )
             row = cur.fetchone()
+            if row and row[1] is None:
+                raise HTTPException(
+                    status_code=401,
+                    detail="This account uses Google sign-in. Use “Continue with Google”, or “Forgot password” to set a password.",
+                )
             if not row or not check_password(password, row[1]):
                 raise HTTPException(
                     status_code=401, detail="Invalid email or password"
