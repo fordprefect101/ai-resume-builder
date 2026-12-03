@@ -101,6 +101,8 @@ try {
         onMoveItem: noop,
         onToggleItem: noop,
         onStartVoice: noop,
+        sessionId: 'render-check',
+        rewrite: { states: {}, run: noop, dismiss: noop, sessionId: 'render-check', applyPayload: noop },
       })
     )
 

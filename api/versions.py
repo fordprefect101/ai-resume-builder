@@ -102,3 +102,39 @@ def get_version_snapshot(cur, session_id: str, version_num: int) -> dict | None:
     )
     row = cur.fetchone()
     return row[0] if row else None
+
+
+# Saves the server makes by itself after a check finishes. Each merges its result
+# into the latest record (never undoable), so it cannot undo what a person typed.
+BACKGROUND_TOOLS = {"check_contact", "tidy_up", "import_cleanup", "check_project_links"}
+
+
+def only_background_since(cur, session_id: str, base_version: int, current_version: int) -> bool:
+    """
+    True when every save after `base_version` up to `current_version` was a
+    background check. Then a page edit made on `base_version` is not out of date:
+    nobody else changed the resume, the server only added check results.
+    """
+    if base_version > current_version:
+        return False
+    if base_version == current_version:
+        return True
+    cur.execute(
+        """
+        SELECT version_num, operations
+        FROM career_versions
+        WHERE session_id = %s AND version_num > %s AND version_num <= %s
+        """,
+        (session_id, base_version, current_version),
+    )
+    rows = cur.fetchall()
+    if len(rows) != current_version - base_version:
+        return False
+    for _num, operations in rows:
+        ops = operations if isinstance(operations, list) else []
+        if not ops or not all(
+            isinstance(op, dict) and op.get("type") == "TOOL" and op.get("tool") in BACKGROUND_TOOLS
+            for op in ops
+        ):
+            return False
+    return True

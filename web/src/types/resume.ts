@@ -26,6 +26,10 @@ export type DerivedClaim = {
   order?: number
   issues?: unknown[]
   origin?: string
+  /** false: taken off this resume, still kept in the master resume. */
+  onResume?: boolean
+  /** true: content carries formatting marks (see editor/marks.ts). */
+  marks?: boolean
 }
 
 export type StoryChunk = {
@@ -106,6 +110,8 @@ export type ResumePayload = {
   resume: {
     title: string
     summary?: string
+    summaryMarks?: boolean
+    design?: Record<string, unknown>
     includedIds: Record<string, string[]>
     sectionOrder: string[]
   }

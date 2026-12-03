@@ -445,6 +445,28 @@ async def walkthrough(use_ai: bool, test_url: str, timing_log: Path) -> None:
         status, _ = await request(app, "POST", f"{base}/tools/redo")
         check("a new change clears redo", status == 404, f"status={status}")
 
+        # A background check saving meanwhile (contact lookup) is not a conflict.
+        status, data = await request(app, "GET", base)
+        seen = data.get("version")
+        with psycopg.connect(test_url) as conn:
+            with conn.cursor() as cur:
+                record = stored(sid)
+                main._save_payload(
+                    cur, sid, record, record,
+                    operations=[{"type": "TOOL", "tool": "check_contact"}],
+                    summary="Contact details checked", undoable=False,
+                )
+            conn.commit()
+        status, out = await request(
+            app, "POST", f"{base}/edits",
+            {"baseVersion": seen, "edits": [{"type": "set_design", "design": {"margin": 40}}]},
+        )
+        check(
+            "an edit is not refused because a background check saved meanwhile",
+            status == 200 and stored(sid)["resume"].get("design", {}).get("margin") == 40,
+            f"status={status} detail={out.get('detail', '')}",
+        )
+
         final = stored(sid)
         check(
             "stored record is version 5, tidy, and its two copies of points match",

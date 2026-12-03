@@ -446,3 +446,46 @@ export async function answerFollowup(
   if (!res.ok) throw new Error(await apiErrorMessage(res, `Could not save the answer: ${res.status}`))
   return res.json()
 }
+
+/** One change made on the page (see api/page_edits.py for every type). */
+export type PageEdit = { type: string; [key: string]: unknown }
+
+export class VersionConflictError extends Error {
+  version: number
+  constructor(version: number) {
+    super('This resume was changed somewhere else')
+    this.version = version
+  }
+}
+
+/** Save a batch of page edits as one step. Throws VersionConflictError when stale. */
+export async function sendPageEdits(
+  sessionId: string,
+  baseVersion: number,
+  edits: PageEdit[]
+): Promise<ResumeResponse & { created: Array<{ section: string; itemId: string }> }> {
+  const res = await fetch(`${API_BASE}/resume/${encodeURIComponent(sessionId)}/edits`, {
+    ...creds,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ baseVersion, edits }),
+  })
+  if (res.status === 409) {
+    const body = (await res.json().catch(() => ({}))) as { detail?: { version?: number } }
+    throw new VersionConflictError(Number(body.detail?.version ?? 0))
+  }
+  if (!res.ok) throw new Error(await apiErrorMessage(res, `Save failed: ${res.status}`))
+  return res.json()
+}
+
+/** Undo or redo the last saved change. */
+export async function undoRedo(
+  sessionId: string,
+  which: 'undo' | 'redo'
+): Promise<ResumeResponse> {
+  const res = await fetch(
+    `${API_BASE}/resume/${encodeURIComponent(sessionId)}/tools/${which}`,
+    { ...creds, method: 'POST' }
+  )
+  return parseOk(res, which === 'undo' ? 'Nothing to undo' : 'Nothing to redo')
+}

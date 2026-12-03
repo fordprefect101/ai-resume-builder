@@ -1,0 +1,304 @@
+/*
+ * Page editor, Direction A ("quiet document tool", PLAN-resume-editor.md):
+ * white work area, light grey sides, dark text, thin lines, one ink-blue accent.
+ * The resume page is the most colourful thing on screen.
+ */
+.pe-shell {
+  --pe-bg: #f7f7f5;
+  --pe-surface: #ffffff;
+  --pe-ink: #1f1f1d;
+  --pe-muted: #6b6b67;
+  --pe-line: #e7e7e4;
+  --pe-hover: #efefec;
+  --pe-accent: #2457c5;
+  --pe-accent-soft: #e8eefb;
+  --pe-danger: #b42318;
+  --pe-danger-soft: #fdecea;
+  --pe-radius: 6px;
+  --pe-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--pe-bg);
+  color: var(--pe-ink);
+  font-family: var(--pe-font);
+  font-size: 14px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .pe-shell {
+    --pe-bg: #191918;
+    --pe-surface: #222220;
+    --pe-ink: #ececea;
+    --pe-muted: #a1a19b;
+    --pe-line: #34342f;
+    --pe-hover: #2c2c29;
+    --pe-accent: #7ea2f0;
+    --pe-accent-soft: #24304a;
+    --pe-danger: #f0877d;
+    --pe-danger-soft: #3a2220;
+  }
+}
+
+.pe-shell button {
+  font: inherit;
+  color: inherit;
+  background: var(--pe-surface);
+  border: 1px solid var(--pe-line);
+  border-radius: var(--pe-radius);
+  padding: 5px 10px;
+  cursor: pointer;
+  box-shadow: none;
+  min-height: 0;
+}
+.pe-shell button:hover:not(:disabled) { background: var(--pe-hover); }
+.pe-shell button:active:not(:disabled) { transform: translateY(1px); }
+.pe-shell button:disabled { opacity: 0.45; cursor: default; }
+.pe-shell button:focus-visible,
+.pe-shell select:focus-visible,
+.pe-shell input:focus-visible {
+  outline: 2px solid var(--pe-accent);
+  outline-offset: 1px;
+}
+
+.pe-shell .pe-primary {
+  background: var(--pe-accent);
+  border-color: var(--pe-accent);
+  color: #fff;
+  font-weight: 600;
+}
+.pe-shell .pe-primary:hover:not(:disabled) { background: var(--pe-accent); filter: brightness(1.08); }
+.pe-shell .pe-quiet,
+.pe-shell .pe-link-button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--pe-muted);
+}
+.pe-shell .pe-link-button { padding: 0; color: var(--pe-accent); text-decoration: underline; }
+.pe-shell .pe-danger { color: var(--pe-danger); }
+.pe-shell .pe-danger:hover:not(:disabled) { background: var(--pe-danger-soft); }
+
+/* Top bar */
+.pe-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--pe-surface);
+  border-bottom: 1px solid var(--pe-line);
+}
+.pe-topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pe-shell .pe-home { font-weight: 700; border-color: transparent; background: transparent; }
+.pe-doc-title {
+  color: var(--pe-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pe-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--pe-bg);
+  border: 1px solid var(--pe-line);
+  border-radius: 8px;
+}
+.pe-shell .pe-tabs button { border-color: transparent; background: transparent; color: var(--pe-muted); padding: 4px 14px; }
+.pe-shell .pe-tabs button.is-current {
+  background: var(--pe-surface);
+  color: var(--pe-ink);
+  border-color: var(--pe-line);
+  font-weight: 600;
+}
+.pe-topbar-right { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+.pe-shell .pe-icon-button { width: 32px; padding: 4px 0; font-size: 16px; line-height: 1; }
+.pe-save { color: var(--pe-muted); font-size: 13px; min-width: 64px; text-align: right; }
+.pe-save-error { color: var(--pe-danger); font-weight: 600; }
+
+.pe-notice {
+  padding: 8px 16px;
+  background: var(--pe-surface);
+  border-bottom: 1px solid var(--pe-line);
+  color: var(--pe-muted);
+}
+.pe-notice.is-error { color: var(--pe-danger); background: var(--pe-danger-soft); }
+
+/* Body: panel | page */
+.pe-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) 1fr;
+  align-items: start;
+}
+.pe-left {
+  position: sticky;
+  top: 49px;
+  max-height: calc(100dvh - 49px);
+  overflow-y: auto;
+  padding: 16px;
+  border-right: 1px solid var(--pe-line);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.pe-stage { padding: 32px 24px 80px; min-width: 0; }
+.pe-stage .resume-paper { box-shadow: 0 1px 3px rgb(0 0 0 / 8%), 0 8px 24px rgb(0 0 0 / 6%); }
+
+.pe-panel { display: flex; flex-direction: column; gap: 8px; }
+.pe-panel-heading {
+  margin: 8px 0 0;
+  font-family: var(--pe-font);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--pe-muted);
+}
+.pe-panel-note { margin: 0; color: var(--pe-muted); font-size: 13px; line-height: 1.45; }
+.pe-callout {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--pe-line);
+  border-left: 3px solid var(--pe-accent);
+  border-radius: var(--pe-radius);
+  background: var(--pe-surface);
+  line-height: 1.45;
+}
+
+.pe-section-list, .pe-off-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.pe-section-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.pe-add-form { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; padding: 8px; margin: 2px 0 6px; border: 1px solid var(--pe-line); border-radius: var(--pe-radius); background: var(--pe-surface); }
+.pe-add-form input { font: inherit; padding: 5px 8px; border: 1px solid var(--pe-line); border-radius: 4px; background: var(--pe-surface); color: inherit; }
+.pe-shell .pe-section-name {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  text-align: left;
+  border-color: transparent;
+  background: transparent;
+}
+.pe-section-list li.is-empty .pe-section-name { color: var(--pe-muted); }
+.pe-count { color: var(--pe-muted); font-size: 12px; }
+.pe-section-move { display: flex; gap: 2px; opacity: 0.5; }
+.pe-section-list li:hover .pe-section-move,
+.pe-section-list li:focus-within .pe-section-move { opacity: 1; }
+.pe-shell .pe-section-move button { padding: 2px 6px; font-size: 12px; }
+
+.pe-off-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--pe-line);
+  border-radius: var(--pe-radius);
+  background: var(--pe-surface);
+}
+.pe-off-text { display: flex; flex-direction: column; gap: 2px; line-height: 1.4; }
+.pe-off-kind { font-size: 12px; color: var(--pe-muted); }
+.pe-off-actions, .pe-inline-confirm { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.pe-more { border-top: 1px solid var(--pe-line); padding-top: 12px; }
+.pe-more > summary { cursor: pointer; color: var(--pe-muted); font-weight: 600; }
+.pe-more-body { display: flex; flex-direction: column; gap: 16px; margin-top: 12px; }
+.pe-voice { display: flex; align-items: center; gap: 10px; }
+.pe-field-row { display: flex; align-items: center; gap: 8px; }
+.pe-field-row select { flex: 1; font: inherit; padding: 5px 8px; border: 1px solid var(--pe-line); border-radius: var(--pe-radius); background: var(--pe-surface); color: inherit; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* Typing on the page */
+.pe-page .pe-editable {
+  outline: none;
+  border-radius: 2px;
+  cursor: text;
+  min-width: 1ch;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.pe-page .pe-editable:hover { background: rgb(36 87 197 / 6%); }
+.pe-page .pe-editable:focus { background: rgb(36 87 197 / 9%); box-shadow: 0 0 0 2px rgb(36 87 197 / 18%); }
+.pe-page .pe-editable.is-empty::before {
+  content: attr(data-placeholder);
+  color: #9a9a95;
+  font-weight: 400;
+  font-style: normal;
+  pointer-events: none;
+}
+.pe-page .pe-points li > .pe-editable { display: inline-block; width: 100%; }
+
+/* Empty fields and the add-bullet line show only on the entry you point at. */
+.pe-page .pe-item:not(:hover):not(:focus-within) .pe-editable.is-empty[data-kind="field"]:not(:focus),
+.pe-page .pe-item:not(:hover):not(:focus-within) .pe-editable.is-empty[data-kind="field"] + .pe-sep,
+.pe-page .pe-item:not(:hover):not(:focus-within) .pe-sep:has(+ .pe-editable.is-empty[data-kind="field"]),
+.pe-page .pe-item:not(:hover):not(:focus-within) .pe-add-point {
+  display: none;
+}
+.pe-page .pe-item { position: relative; border-radius: 3px; }
+.pe-page .pe-item:hover { box-shadow: -10px 0 0 -8px rgb(36 87 197 / 35%); }
+.pe-page .pe-add-point { list-style: none; }
+.pe-page .pe-add-point-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #2457c5;
+  font: inherit;
+  font-size: 0.92em;
+  cursor: pointer;
+}
+
+/* Floating toolbar */
+.pe-toolbar {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100vw - 16px);
+  padding: 4px;
+  background: var(--pe-surface);
+  border: 1px solid var(--pe-line);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+  font-size: 13px;
+}
+.pe-tool-group { display: flex; align-items: center; gap: 2px; }
+.pe-tool-group + .pe-tool-group { padding-left: 6px; border-left: 1px solid var(--pe-line); }
+.pe-shell .pe-toolbar button { padding: 3px 8px; border-color: transparent; background: transparent; }
+.pe-shell .pe-toolbar button:hover:not(:disabled) { background: var(--pe-hover); }
+.pe-toolbar input {
+  width: 220px;
+  font: inherit;
+  padding: 3px 6px;
+  border: 1px solid var(--pe-line);
+  border-radius: 4px;
+  background: var(--pe-surface);
+  color: inherit;
+}
+.pe-confirm span { padding: 0 6px; max-width: 280px; }
+.pe-tool-error { color: var(--pe-danger); padding: 0 6px; }
+
+@media (max-width: 900px) {
+  .pe-topbar { grid-template-columns: 1fr; justify-items: stretch; }
+  .pe-tabs { justify-self: start; }
+  .pe-topbar-right { justify-content: flex-start; flex-wrap: wrap; }
+  .pe-body { grid-template-columns: 1fr; }
+  .pe-left { position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--pe-line); }
+  .pe-stage { padding: 16px; }
+}
+
+@media print {
+  .pe-empty-block,
+  .pe-toolbar,
+  .pe-add-point,
+  .pe-page .pe-editable.is-empty,
+  .pe-page .pe-sep:has(+ .pe-editable.is-empty),
+  .pe-page .pe-editable.is-empty + .pe-sep {
+    display: none !important;
+  }
+  .pe-page .pe-editable { background: none !important; box-shadow: none !important; }
+  .pe-page .pe-item { box-shadow: none !important; }
+}

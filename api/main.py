@@ -52,6 +52,7 @@ from versions import (
     ensure_base_schema,
     ensure_v2_schema,
     get_version_snapshot,
+    only_background_since,
     list_versions,
     record_version,
 )
@@ -1597,7 +1598,9 @@ def page_edits_route(session_id: str, body: PageEditsBody, request: Request):
     with psycopg.connect(DATABASE_URL) as conn:
         with conn.cursor() as cur:
             row = load_snapshot(cur, session_id, get_current_user(request))
-            if row[2] != body.baseVersion:
+            # Out of date only if a person changed the resume meanwhile; a finished
+            # background check (contact lookup, tidy-up) is not a conflict.
+            if not only_background_since(cur, session_id, body.baseVersion, row[2]):
                 raise HTTPException(
                     status_code=409,
                     detail={"code": "version_conflict", "version": row[2]},

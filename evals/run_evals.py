@@ -570,6 +570,10 @@ class _FakeConnection:
     def fetchone(self):
         return self.cursor_obj.fetchone()
 
+    def fetchall(self):
+        # No history rows: any version gap counts as someone else's change.
+        return []
+
 
 class _FakeOpenAI:
     """Stands in for the OpenAI client: returns a fixed tidy-up result, counts calls."""
