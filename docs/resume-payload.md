@@ -232,6 +232,8 @@ Point fields:
 | `status` | string | `unchecked`, `supported`, `needs_review`, or `user_edited` |
 | `issues` | array | Problems found with it (`[]` OK) |
 | `origin` | string | `legacy`, `ai`, `user`, or `imported` |
+| `onResume` | bool | Optional. `false` = the person took it off the resume; it stays saved under its entry and can be added back. Missing = shown |
+| `marks` | bool | Optional. `true` = `content` carries formatting marks (see below). Missing = plain text, shown exactly as written |
 
 `new_point` refuses an unknown `status` or `origin`. Points written by the existing add/update/enrich paths are `legacy` and `unchecked`. A point the person changes by hand (`update_item` bullets) is written with origin `user` and status `user_edited`, which clears any warning. The editor shows a note for `needs_review` and `unchecked` points; it never blocks saving or downloading and is never printed on the resume.
 
@@ -250,16 +252,26 @@ Point fields:
 | `summary` | string | no | Per-resume blurb |
 | `includedIds` | object | yes | Map `sectionKey` → `string[]` of item ids (kept in inventory item order after `reorder_items`) |
 | `sectionOrder` | string[] | yes | Order of section keys on this resume (`reorder_sections`) |
+| `summaryMarks` | bool | no | `true` = `summary` carries formatting marks |
+| `design` | object | no | Design tab settings, cleaned by `api/design.py`: `layout` (classic, clean, compact), `font` (helvetica, geist, georgia), `fontSize` 9-12 pt, `lineHeight` 1.1-1.6, `sectionGap` 2-20 px, `margin` 24-80 px, `paper` (a4, letter), `headerAlign` (center, left), `accent` (#rrggbb). Missing values = the layout's default; older records have no `design` |
+
+**Formatting marks** (`api/formatting.py`): `**bold**`, `*italic*`, `++underline++`, `[label](https://link)`. Only http(s) and mailto links are kept. A literal `\`, `*`, `+`, `[` or `]` is escaped with a backslash. Use `plain_text()` before sending text to AI or matching it.
 
 Example: `includedIds.projects = ["proj_music"]`. Soft hide = remove that id from the list for that section. Preview item order follows `inventory.sections[section].items`.
 
 ## Soft vs hard removal
 
+**Master resume rule:** everything the person adds stays in their master resume (`inventory`). The UI offers two actions, for entries and for points: **Remove from this resume** (kept, can be added back) and **Delete for good** (erased, after a confirm step).
+
 | Intent | Action |
 |--------|--------|
-| Hide from this resume | Remove id from `resume.includedIds[section]` |
+| Remove an entry from this resume | Remove id from `resume.includedIds[section]` (`remove_item` page edit) |
+| Remove a point from this resume | Set `onResume: false` (`remove_point`); rewrites of the shown points keep it |
 | Keep but retire | Set `status: "archived"` and exclude from view |
-| Truly erase | Rare; separate hard-delete tool later |
+| Delete an entry for good | `delete_item`: the entry, its points and facts, and its id on every view |
+| Delete a point for good | `delete_point` |
+
+A shown point whose wording is replaced (typed over, or rewritten by the writing team) is not kept as a spare; version history has the old wording.
 
 ## Normalizing on read
 
@@ -286,6 +298,12 @@ All writes to `resume_snapshots.payload` go through two functions in `api/main.p
 | `_create_snapshot` | Create a resume. Normalizes and records the first `career_versions` entry |
 
 Do not write the table from anywhere else; the `single_save_door` eval fails if code does.
+
+### Page edits
+
+`POST /resume/{id}/edits` with `{baseVersion, edits[]}` runs a batch of direct edits (`api/page_edits.py`) and saves once: one undo step, one history entry, no AI. A `baseVersion` that is not the stored version gets 409 `version_conflict` (another tab saved first). Edit types: `set_field`, `set_points`, `remove_point`, `restore_point`, `delete_point`, `set_summary`, `add_item`, `remove_item`, `restore_item`, `delete_item`, `reorder_items`, `reorder_sections`, `set_section_title`, `set_skills`, `set_design`.
+
+`POST /resume/{id}/tools/redo` brings back what the last undo took away. Any other change clears the redo chain.
 
 ## Intake
 

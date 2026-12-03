@@ -8,6 +8,7 @@ from section_registry import (
     empty_included_ids,
     empty_sections_bag,
 )
+from design import normalize_design
 from claims import (
     clean_point_texts,
     is_point,
@@ -31,7 +32,15 @@ def normalize_payload(payload: dict) -> dict:
         out = _ensure_intake_flags(payload)
     else:
         out = _ensure_intake_flags(_v2_to_v4(payload))
-    return _to_v5(ensure_facts(_ensure_builtin_sections(out)))
+    return _clean_design(_to_v5(ensure_facts(_ensure_builtin_sections(out))))
+
+
+def _clean_design(payload: dict) -> dict:
+    """resume.design is optional; when present only known, in-range values stay."""
+    resume = payload.get("resume")
+    if not isinstance(resume, dict) or "design" not in resume:
+        return payload
+    return {**payload, "resume": {**resume, "design": normalize_design(resume.get("design"))}}
 
 
 def _ensure_builtin_sections(payload: dict) -> dict:

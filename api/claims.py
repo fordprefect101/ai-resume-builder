@@ -85,6 +85,14 @@ def is_point(claim: dict) -> bool:
     return bool(claim.get("itemId"))
 
 
+def is_on_resume(point: dict) -> bool:
+    """
+    A point the person took off the resume stays saved under its entry
+    (onResume false) so it can be added back. Older points have no flag: shown.
+    """
+    return point.get("onResume") is not False
+
+
 def section_has_points(section: str) -> bool:
     return bool(get_section_profile(section).get("polishBullets"))
 
@@ -160,7 +168,7 @@ def rebuild_bullets(payload: dict, only: tuple[str, str] | None = None) -> dict:
     """
     grouped: dict[tuple, list[dict]] = {}
     for claim in payload.get("claims") or []:
-        if is_point(claim):
+        if is_point(claim) and is_on_resume(claim):
             key = (claim.get("section"), claim.get("itemId"), claim.get("projectId") or None)
             grouped.setdefault(key, []).append(claim)
 
@@ -206,6 +214,7 @@ def set_item_points(
     origin: str = "legacy",
     project_id: str | None = None,
     details: list[dict] | None = None,
+    marks: bool = False,
 ) -> dict:
     """
     The one way to change points: the job's own (project_id empty) or one project's.
@@ -214,6 +223,14 @@ def set_item_points(
     `details`, when given, has one dict per text, in order, with any of supportedBy,
     status and issues. They replace those labels on the point (the writing team's
     checked results), whether the point is new or kept from before.
+
+    Only the points shown on the resume are replaced. Points the person took off
+    the resume (onResume false) are kept as they are, after the shown ones, so a
+    rewrite never loses them. A shown point whose text is replaced is gone: the
+    new wording takes its place and history keeps the old one.
+
+    `marks=True` says the texts carry formatting marks (see formatting.py), as the
+    page editor saves them; the flag is stored on each point.
     """
     if not section_has_points(section):
         raise ValueError(f"section does not carry points: {section}")
@@ -246,9 +263,13 @@ def set_item_points(
             mine.append(claim)
         else:
             others.append(claim)
+    removed = [c for c in mine if not is_on_resume(c)]
+    mine = [c for c in mine if is_on_resume(c)]
     points = reconcile_points(
         mine, section, item_id, texts, origin=origin, project_id=project_id
     )
+    if marks:
+        points = [{**p, "marks": True} for p in points]
     if details is not None:
         if len(details) != len(points):
             raise ValueError("details must have one entry per point text")
@@ -259,8 +280,54 @@ def set_item_points(
                 raise ValueError(f"unknown point status: {labels['status']}")
             labelled.append({**point, **labels, "origin": origin})
         points = labelled
+    removed = [{**c, "order": len(points) + n} for n, c in enumerate(removed)]
     return rebuild_bullets(
-        {**payload, "claims": others + points}, only=(section, item_id)
+        {**payload, "claims": others + points + removed}, only=(section, item_id)
+    )
+
+
+def _point_location(payload: dict, point_id_: str) -> dict:
+    for claim in payload.get("claims") or []:
+        if is_point(claim) and claim.get("id") == point_id_:
+            return claim
+    raise KeyError(f"point not found: {point_id_}")
+
+
+def set_point_on_resume(payload: dict, point_id_: str, on_resume: bool) -> dict:
+    """
+    Take a point off the resume (it stays saved under its entry) or put it back.
+    A point put back goes to the end of the shown points.
+    """
+    target = _point_location(payload, point_id_)
+    section, item_id = target.get("section"), target.get("itemId")
+    project_id = target.get("projectId") or None
+    claims = []
+    for claim in payload.get("claims") or []:
+        if claim is target:
+            claim = {**claim, "onResume": bool(on_resume)}
+        claims.append(claim)
+    level = sorted(
+        (
+            c
+            for c in claims
+            if is_point(c)
+            and c.get("section") == section
+            and c.get("itemId") == item_id
+            and (c.get("projectId") or None) == project_id
+        ),
+        key=lambda c: (not is_on_resume(c), c.get("id") == point_id_ and on_resume, c.get("order", 0)),
+    )
+    new_order = {id(c): n for n, c in enumerate(level)}
+    claims = [{**c, "order": new_order[id(c)]} if id(c) in new_order else c for c in claims]
+    return rebuild_bullets({**payload, "claims": claims}, only=(section, item_id))
+
+
+def delete_point(payload: dict, point_id_: str) -> dict:
+    """Delete a point for good (the person asked to; history still has it)."""
+    target = _point_location(payload, point_id_)
+    claims = [c for c in payload.get("claims") or [] if c is not target]
+    return rebuild_bullets(
+        {**payload, "claims": claims}, only=(target.get("section"), target.get("itemId"))
     )
 
 

@@ -73,7 +73,8 @@ from resume_ops import (
 )
 from usage_limits import charge, require_voice_access, spend
 from timing import TimingMiddleware, timed
-from undo import pop_undo, push_undo
+from undo import clear_redo, pop_redo, pop_undo, push_redo, push_undo
+import page_edits
 import work_projects
 
 DATABASE_URL = os.getenv("DATABASE_URL")
@@ -139,6 +140,13 @@ async def request_validation_error(_request: Request, exc: RequestValidationErro
 
 class PutResumeBody(BaseModel):
     payload: Any
+
+
+class PageEditsBody(BaseModel):
+    # The version the editor last saw. A different stored version means another
+    # tab or device saved in between; the edit is refused instead of overwriting.
+    baseVersion: int
+    edits: list[dict]
 
 
 class ChatBody(BaseModel):
@@ -271,14 +279,18 @@ def _save_payload(
     operations: list,
     summary: str,
     undoable: bool = True,
+    keep_redo: bool = False,
 ) -> tuple:
     """
     The single door for changing a stored resume: normalizes the payload, keeps
-    an undo copy, bumps the version, and records a history entry.
+    an undo copy, bumps the version, and records a history entry. A normal change
+    ends the redo chain; Undo and Redo themselves keep it.
     """
     new_payload = project_links.refresh_payload(normalize_payload(new_payload))
     if undoable and previous is not None:
         push_undo(cur, session_id, previous)
+    if undoable and not keep_redo:
+        clear_redo(cur, session_id)
     cur.execute(
         """
         UPDATE resume_snapshots
@@ -1520,10 +1532,11 @@ def tool_reorder_projects(session_id: str, body: ReorderProjectsBody, request: R
 def tool_undo(session_id: str, request: Request):
     with psycopg.connect(DATABASE_URL) as conn:
         with conn.cursor() as cur:
-            load_snapshot(cur, session_id, get_current_user(request))
+            current = load_snapshot(cur, session_id, get_current_user(request))
             previous = pop_undo(cur, session_id)
             if previous is None:
                 raise HTTPException(status_code=404, detail="nothing_to_undo")
+            push_redo(cur, session_id, normalize_payload(current[1]))
 
             saved = _save_payload(
                 cur,
@@ -1543,6 +1556,75 @@ def tool_undo(session_id: str, request: Request):
         "payload": saved[1],
         "version": saved[2],
         "appliedTool": "undo",
+    }
+
+
+@app.post("/resume/{session_id}/tools/redo")
+def tool_redo(session_id: str, request: Request):
+    with psycopg.connect(DATABASE_URL) as conn:
+        with conn.cursor() as cur:
+            current = load_snapshot(cur, session_id, get_current_user(request))
+            following = pop_redo(cur, session_id)
+            if following is None:
+                raise HTTPException(status_code=404, detail="nothing_to_redo")
+            saved = _save_payload(
+                cur,
+                session_id,
+                normalize_payload(current[1]),
+                following,
+                operations=[{"type": "REDO"}],
+                summary="Redid last change",
+                keep_redo=True,
+            )
+            if not saved:
+                raise HTTPException(status_code=404, detail="not_found")
+        conn.commit()
+
+    return {
+        "sessionId": saved[0],
+        "payload": saved[1],
+        "version": saved[2],
+        "appliedTool": "redo",
+    }
+
+
+@app.post("/resume/{session_id}/edits")
+def page_edits_route(session_id: str, body: PageEditsBody, request: Request):
+    """
+    Direct edits typed on the page. One batch is one save: one undo step and
+    one history entry. No AI runs here.
+    """
+    with psycopg.connect(DATABASE_URL) as conn:
+        with conn.cursor() as cur:
+            row = load_snapshot(cur, session_id, get_current_user(request))
+            if row[2] != body.baseVersion:
+                raise HTTPException(
+                    status_code=409,
+                    detail={"code": "version_conflict", "version": row[2]},
+                )
+            previous = normalize_payload(row[1])
+            try:
+                new_payload, created = page_edits.apply_edits(previous, body.edits)
+            except KeyError as err:
+                raise HTTPException(status_code=404, detail=str(err).strip("'")) from err
+            except ValueError as err:
+                raise HTTPException(status_code=400, detail=str(err)) from err
+
+            saved = _save_payload(
+                cur,
+                session_id,
+                previous,
+                new_payload,
+                operations=[{"type": "PAGE_EDIT", "edits": [e.get("type") for e in body.edits]}],
+                summary=page_edits.describe(body.edits),
+            )
+        conn.commit()
+
+    return {
+        "sessionId": saved[0],
+        "payload": saved[1],
+        "version": saved[2],
+        "created": created,
     }
 
 

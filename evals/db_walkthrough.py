@@ -31,6 +31,7 @@ TEST_DB = "resume_builder_test"
 EXPECTED_TABLES = {
     "resume_snapshots",
     "resume_undo",
+    "resume_redo",
     "users",
     "auth_sessions",
     "email_tokens",
@@ -406,6 +407,43 @@ async def walkthrough(use_ai: bool, test_url: str, timing_log: Path) -> None:
             status == 200 and stored(sid)["intake"]["status"] == "complete",
             f"status={status} skipped={empty} detail={data.get('detail', '')}",
         )
+
+        # Page editor: one batch of typed edits, a stale tab refused, undo, redo.
+        status, data = await request(app, "GET", base)
+        seen = data.get("version")
+        typed = "Typed **on** the page"
+        status, out = await request(
+            app, "POST", f"{base}/edits",
+            {"baseVersion": seen, "edits": [
+                {"type": "set_summary", "text": typed},
+                {"type": "set_design", "design": {"fontSize": 10.5, "paper": "letter"}},
+            ]},
+        )
+        res = stored(sid)["resume"]
+        check(
+            "page edits save as one change",
+            status == 200 and res["summary"] == typed and res.get("design") == {"fontSize": 10.5, "paper": "letter"}
+            and out.get("version") == seen + 1,
+            f"status={status} detail={out.get('detail', '')}",
+        )
+        status, out = await request(
+            app, "POST", f"{base}/edits",
+            {"baseVersion": seen, "edits": [{"type": "set_summary", "text": "From an old tab"}]},
+        )
+        check(
+            "an edit from an out-of-date tab is refused, not saved",
+            status == 409 and stored(sid)["resume"]["summary"] == typed,
+            f"status={status}",
+        )
+        await request(app, "POST", f"{base}/tools/undo")
+        undone = stored(sid)["resume"]["summary"] != typed
+        status, _ = await request(app, "POST", f"{base}/tools/redo")
+        check("redo brings back what undo took away", undone and status == 200 and stored(sid)["resume"]["summary"] == typed)
+        await request(app, "POST", f"{base}/tools/undo")
+        status, data = await request(app, "GET", base)
+        await request(app, "POST", f"{base}/edits", {"baseVersion": data.get("version"), "edits": [{"type": "set_summary", "text": "New direction"}]})
+        status, _ = await request(app, "POST", f"{base}/tools/redo")
+        check("a new change clears redo", status == 404, f"status={status}")
 
         final = stored(sid)
         check(

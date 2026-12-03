@@ -4743,6 +4743,199 @@ def _json_text(value) -> str:
     return json.dumps(value, default=str)
 
 
+def _report(name: str, problems: list) -> bool:
+    if problems:
+        print(f"FAIL {name}")
+        for p in problems:
+            print(f"  - {p}")
+        return False
+    print(f"PASS {name}")
+    return True
+
+
+def test_page_edit_points() -> bool:
+    """Typing on the page: points change, removed ones stay saved, rewrites keep them."""
+    from page_edits import apply_edits
+
+    problems = []
+    payload = load_fixture("sample_career.json")
+    sec, iid = "experience", "exp_chaishots"
+    payload, _ = apply_edits(
+        payload,
+        [{"type": "set_points", "section": sec, "itemId": iid,
+          "texts": ["Built the **chat** tool", "Cut load time to *200 ms*", "Third line"]}],
+    )
+    pts = points_for_item(payload, sec, iid)
+    if [p["content"] for p in pts] != ["Built the **chat** tool", "Cut load time to *200 ms*", "Third line"]:
+        problems.append(f"points after typing: {[p['content'] for p in pts]}")
+    if not all(p.get("marks") and p["origin"] == "user" for p in pts):
+        problems.append("typed points not flagged as the person's own formatted text")
+
+    removed_id = pts[1]["id"]
+    payload, _ = apply_edits(payload, [{"type": "remove_point", "pointId": removed_id}])
+    item = next(i for i in payload["inventory"]["sections"][sec]["items"] if i["id"] == iid)
+    if "Cut load time to *200 ms*" in item["bullets"]:
+        problems.append("removed point still shown on the resume")
+    if not any(p["id"] == removed_id for p in points_for_item(payload, sec, iid)):
+        problems.append("removed point was not kept in the master resume")
+
+    # A rewrite of the shown points (writing team, or typing) keeps the removed one.
+    payload, _ = apply_edits(
+        payload,
+        [{"type": "set_points", "section": sec, "itemId": iid, "texts": ["Rewritten line", "Third line"]}],
+    )
+    payload = normalize_payload(payload)
+    contents = {p["content"]: p for p in points_for_item(payload, sec, iid)}
+    if "Cut load time to *200 ms*" not in contents or contents["Cut load time to *200 ms*"].get("onResume") is not False:
+        problems.append("rewrite or reload lost the removed point")
+    if "Built the **chat** tool" in contents:
+        problems.append("a replaced (revamped) line was kept as a spare")
+    item = next(i for i in payload["inventory"]["sections"][sec]["items"] if i["id"] == iid)
+    if item["bullets"] != ["Rewritten line", "Third line"]:
+        problems.append(f"bullets after rewrite: {item['bullets']}")
+
+    payload, _ = apply_edits(payload, [{"type": "restore_point", "pointId": removed_id}])
+    item = next(i for i in payload["inventory"]["sections"][sec]["items"] if i["id"] == iid)
+    if item["bullets"] != ["Rewritten line", "Third line", "Cut load time to *200 ms*"]:
+        problems.append(f"restored point not back at the end: {item['bullets']}")
+
+    payload, _ = apply_edits(payload, [{"type": "delete_point", "pointId": removed_id}])
+    if any(p["id"] == removed_id for p in points_for_item(payload, sec, iid)):
+        problems.append("deleted point still stored")
+    if _copies_out_of_step(normalize_payload(payload)):
+        problems.append("bullets copy out of step with points")
+    return _report("page edits: points", problems)
+
+
+def test_page_edit_entries() -> bool:
+    """Remove from this resume keeps the entry; delete for good erases it everywhere."""
+    from page_edits import EditError, apply_edits
+
+    problems = []
+    payload = load_fixture("sample_career.json")
+    sec, iid = "experience", "exp_hyrefox"
+    payload, _ = apply_edits(payload, [{"type": "remove_item", "section": sec, "itemId": iid}])
+    if iid in payload["resume"]["includedIds"].get(sec, []):
+        problems.append("removed entry still on the resume")
+    if not any(i["id"] == iid for i in payload["inventory"]["sections"][sec]["items"]):
+        problems.append("removed entry left the master resume")
+    payload, _ = apply_edits(payload, [{"type": "restore_item", "section": sec, "itemId": iid}])
+    if iid not in payload["resume"]["includedIds"].get(sec, []):
+        problems.append("entry did not come back")
+
+    payload, _ = apply_edits(payload, [{"type": "delete_item", "section": sec, "itemId": iid}])
+    if any(i["id"] == iid for i in payload["inventory"]["sections"][sec]["items"]):
+        problems.append("deleted entry still in the master resume")
+    if iid in payload["resume"]["includedIds"].get(sec, []):
+        problems.append("deleted entry still listed on the resume")
+    if any(c.get("itemId") == iid for c in payload["claims"]):
+        problems.append("deleted entry's points still stored")
+
+    payload, created = apply_edits(
+        payload,
+        [{"type": "add_item", "section": "projects", "fields": {"name": "Side thing", "bullets": ["Made it"]}},
+         {"type": "set_field", "section": "experience", "itemId": "exp_chaishots", "field": "title", "value": "  SDE-1 "},
+         {"type": "set_section_title", "section": "projects", "title": "Things I built"}],
+    )
+    if len(created) != 1 or created[0]["section"] != "projects":
+        problems.append(f"created ids not returned: {created}")
+    chai = next(i for i in payload["inventory"]["sections"]["experience"]["items"] if i["id"] == "exp_chaishots")
+    if chai.get("title") != "SDE-1":
+        problems.append("field edit not saved or not trimmed")
+    if payload["inventory"]["sections"]["projects"]["title"] != "Things I built":
+        problems.append("section rename not saved")
+
+    for bad in ([], [{"type": "set_field", "section": "experience", "itemId": "exp_chaishots", "field": "id", "value": "x"}],
+                [{"type": "nope"}], [{"type": "set_points", "section": "experience", "itemId": "exp_chaishots", "texts": "x"}]):
+        try:
+            apply_edits(payload, bad)
+            problems.append(f"bad edit accepted: {bad}")
+        except (EditError, ValueError):
+            pass
+    return _report("page edits: entries", problems)
+
+
+def test_marks_and_design() -> bool:
+    """Formatting marks are cleaned; design values are clamped; old records unchanged."""
+    from design import normalize_design
+    from formatting import clean_marks, escape_plain, plain_text
+    from page_edits import apply_edits
+
+    problems = []
+    if clean_marks("See [site](javascript:alert(1)) and [repo](https://github.com/x)") != "See site and [repo](https://github.com/x)":
+        problems.append(f"unsafe link kept: {clean_marks('See [site](javascript:alert(1))')}")
+    if plain_text("**Cut** time by *40%* [here](https://a.b)") != "Cut time by 40% here":
+        problems.append(f"plain text: {plain_text('**Cut** time by *40%* [here](https://a.b)')}")
+    if plain_text(escape_plain("a*b [c] 2+2")) != "a*b [c] 2+2":
+        problems.append("escaping does not round-trip")
+    got = normalize_design({"fontSize": 30, "lineHeight": 1.3, "layout": "classic", "font": "comic", "accent": "#ABCDEF", "x": 1})
+    if got != {"fontSize": 12.0, "lineHeight": 1.3, "layout": "classic", "accent": "#abcdef"}:
+        problems.append(f"design cleaning: {got}")
+
+    old = load_fixture("sample_career.json")
+    if "design" in normalize_payload(old)["resume"] or "summaryMarks" in normalize_payload(old)["resume"]:
+        problems.append("an older record gained design or format fields on load")
+    payload, _ = apply_edits(old, [{"type": "set_design", "design": {"fontSize": 10, "paper": "letter"}},
+                                   {"type": "set_design", "design": {"margin": 5}},
+                                   {"type": "set_summary", "text": "AI engineer who ships **LLM** features"}])
+    payload = normalize_payload(payload)
+    if payload["resume"]["design"] != {"fontSize": 10.0, "paper": "letter", "margin": 24.0}:
+        problems.append(f"design after edits: {payload['resume']['design']}")
+    if not payload["resume"].get("summaryMarks") or "**LLM**" not in payload["resume"]["summary"]:
+        problems.append("formatted summary not stored")
+    return _report("formatting marks and design settings", problems)
+
+
+def test_page_edit_route_and_redo() -> bool:
+    """The edits route refuses stale versions; undo feeds redo; new changes clear it."""
+    import main
+    from fastapi import HTTPException
+
+    problems = []
+    payload = load_fixture("sample_career.json")
+    saved_connect, saved_user = main.psycopg.connect, main.get_current_user
+    try:
+        main.get_current_user = lambda request: None
+        conn = _FakeConnection(payload, version=3)
+        main.psycopg.connect = lambda *a, **k: conn
+        try:
+            main.page_edits_route("sess_1", main.PageEditsBody(baseVersion=2, edits=[{"type": "set_summary", "text": "x"}]), request=None)
+            problems.append("stale version was accepted")
+        except HTTPException as err:
+            if err.status_code != 409:
+                problems.append(f"stale version gave {err.status_code}")
+        if conn.cursor_obj.ran("UPDATE resume_snapshots"):
+            problems.append("stale edit was saved anyway")
+
+        conn = _FakeConnection(payload, version=3)
+        main.psycopg.connect = lambda *a, **k: conn
+        out = main.page_edits_route("sess_1", main.PageEditsBody(baseVersion=3, edits=[{"type": "set_summary", "text": "Hello"}]), request=None)
+        if out["payload"]["resume"]["summary"] != "Hello" or out["version"] != 4:
+            problems.append("edit not saved")
+        if len(conn.cursor_obj.ran("INSERT INTO resume_undo")) != 1:
+            problems.append("edit batch did not make exactly one undo step")
+        if not conn.cursor_obj.ran("DELETE FROM resume_redo WHERE session_id"):
+            problems.append("a new change did not clear redo")
+        try:
+            main.page_edits_route("sess_1", main.PageEditsBody(baseVersion=3, edits=[{"type": "nope"}]), request=None)
+            problems.append("unknown edit accepted")
+        except HTTPException as err:
+            if err.status_code != 400:
+                problems.append(f"unknown edit gave {err.status_code}")
+    finally:
+        main.psycopg.connect, main.get_current_user = saved_connect, saved_user
+
+    cur = _FakeCursor(version=3)
+    main._save_payload(cur, "s", payload, payload, operations=[{"type": "REDO"}], summary="r", keep_redo=True)
+    if cur.ran("DELETE FROM resume_redo WHERE session_id"):
+        problems.append("redo cleared its own chain")
+    cur = _FakeCursor(version=3)
+    main._save_payload(cur, "s", None, payload, operations=[{"type": "UNDO"}], summary="u", undoable=False)
+    if cur.ran("DELETE FROM resume_redo WHERE session_id"):
+        problems.append("undo cleared the redo chain")
+    return _report("edits route and redo", problems)
+
+
 def main() -> int:
     tests = [
         test_contact_shape_rules,
@@ -4801,6 +4994,10 @@ def main() -> int:
         test_example_record_is_current,
         test_env_example_lists_settings,
         test_timing_log,
+        test_page_edit_points,
+        test_page_edit_entries,
+        test_marks_and_design,
+        test_page_edit_route_and_redo,
     ]
     # The scripted databases in the cases above know nothing of the usage table, so the
     # endpoints' counting is switched off here. test_daily_limits checks the counting
