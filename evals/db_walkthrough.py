@@ -324,7 +324,9 @@ async def walkthrough(use_ai: bool, test_url: str, timing_log: Path) -> None:
 
         order = ["projects", "experience", "education", "achievements"]
         status, _ = await request(app, "POST", f"{base}/tools/reorder_sections", {"sectionOrder": order})
-        check("reorder sections", status == 200 and stored(sid)["resume"]["sectionOrder"] == order)
+        # Sections not named (newer built-ins such as languages) are kept, after these.
+        saved_order = stored(sid)["resume"]["sectionOrder"]
+        check("reorder sections", status == 200 and saved_order[: len(order)] == order, str(saved_order))
 
         before_reorder = stored(sid)
         status, _ = await request(
@@ -344,6 +346,7 @@ async def walkthrough(use_ai: bool, test_url: str, timing_log: Path) -> None:
         expected = [
             "Resume created",
             "Contact details updated",
+            "Contact details checked",
             "Skills updated",
             "Added an entry to experience",
             "Added an entry to experience",
@@ -365,7 +368,8 @@ async def walkthrough(use_ai: bool, test_url: str, timing_log: Path) -> None:
         listed = [v["summary"] for v in data.get("versions", [])]
         check("history list returned by the server matches", status == 200 and listed == list(reversed(expected)))
 
-        target = 4  # the version saved right after the first entry was added
+        # The version saved right after the first entry was added.
+        target = expected.index("Added an entry to experience") + 1
         status, _ = await request(app, "POST", f"{base}/versions/{target}/restore")
         restored = stored(sid)
         one_job = len(restored["inventory"]["sections"]["experience"]["items"]) == 1
