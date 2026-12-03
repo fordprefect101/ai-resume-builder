@@ -1,0 +1,67 @@
+# Runs the project's checks on every push and pull request.
+# Backend: offline evals + the database walkthrough (no AI calls, test database only).
+# Frontend: type check + build, lint, render and template checks.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: resume
+          POSTGRES_PASSWORD: resume
+          POSTGRES_DB: resume_builder
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U resume -d resume_builder"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: api/requirements.txt
+      - name: Install
+        run: |
+          python -m venv api/.venv
+          api/.venv/bin/pip install -r api/requirements.txt
+      - name: Test settings (no real keys)
+        run: cp api/.env.example api/.env
+      - name: Offline evals
+        run: api/.venv/bin/python evals/run_evals.py
+      - name: Database walkthrough
+        run: api/.venv/bin/python evals/db_walkthrough.py --no-ai
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm run lint
+      - run: npm run check:render
+      - run: npm run check:templates -- "$RUNNER_TEMP/templates"
