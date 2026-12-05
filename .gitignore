@@ -13,3 +13,7 @@ api/logs/
 *.py[cod]
 .pytest_cache/
 web/template-check-out/
+
+# Google sign-in keys file (secret, never commit)
+client_secret*.json
+api/google-client-secret.json
