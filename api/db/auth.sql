@@ -26,6 +26,11 @@ CREATE TABLE IF NOT EXISTS email_tokens (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Sign in with Google: Google's stable user id. An account made through Google
+-- has no password until the person sets one with "Forgot password".
+ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT UNIQUE;
+ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;
+
 ALTER TABLE resume_snapshots
   ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users(id) ON DELETE SET NULL;
 

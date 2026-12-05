@@ -90,3 +90,18 @@ export async function claimResume(sessionId: string): Promise<AuthPayload> {
     'Could not save resume to this account'
   )
 }
+
+/** Which sign-in options the server offers (Google only when it is set up there). */
+export async function getProviders(): Promise<{ google: boolean }> {
+  try {
+    const res = await fetch(`${API_BASE}/auth/providers`, { credentials: 'include' })
+    if (!res.ok) return { google: false }
+    const body = (await res.json()) as { google?: boolean }
+    return { google: Boolean(body.google) }
+  } catch {
+    return { google: false }
+  }
+}
+
+/** The page that starts "Continue with Google"; the browser leaves the app. */
+export const GOOGLE_START_URL = `${API_BASE}/auth/google/start`

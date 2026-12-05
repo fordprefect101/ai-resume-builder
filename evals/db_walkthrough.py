@@ -479,6 +479,62 @@ async def walkthrough(use_ai: bool, test_url: str, timing_log: Path) -> None:
             ).fetchone()[0]
         check("undo copies are being kept", undo_rows > 0, f"rows={undo_rows}")
 
+        # Sign in with Google: new account, same Google user again, linking by email.
+        import google_auth
+        from auth import hash_password
+
+        with psycopg.connect(test_url) as conn:
+            with conn.cursor() as cur:
+                first = google_auth.find_or_create_user(cur, "g-1", "new.person@example.com")
+                again = google_auth.find_or_create_user(cur, "g-1", "new.person@example.com")
+                cur.execute(
+                    "SELECT password_hash, email_verified_at IS NOT NULL FROM users WHERE id = %s",
+                    (first,),
+                )
+                no_password, verified = cur.fetchone()
+                # Someone signed up with this email but never verified it.
+                cur.execute(
+                    "INSERT INTO users (id, email, password_hash) VALUES (gen_random_uuid(), %s, %s) RETURNING id",
+                    ("squatted@example.com", hash_password("attacker-pass")),
+                )
+                squatted = str(cur.fetchone()[0])
+                linked = google_auth.find_or_create_user(cur, "g-2", "squatted@example.com")
+                cur.execute("SELECT password_hash, google_sub FROM users WHERE id = %s", (squatted,))
+                squat_hash, squat_sub = cur.fetchone()
+                # A verified email + password account keeps its password when linked.
+                cur.execute(
+                    "INSERT INTO users (id, email, password_hash, email_verified_at) VALUES (gen_random_uuid(), %s, %s, now()) RETURNING id",
+                    ("owner@example.com", hash_password("owner-pass")),
+                )
+                owner = str(cur.fetchone()[0])
+                google_auth.find_or_create_user(cur, "g-3", "owner@example.com")
+                cur.execute("SELECT password_hash IS NOT NULL FROM users WHERE id = %s", (owner,))
+                kept = cur.fetchone()[0]
+                try:
+                    google_auth.find_or_create_user(cur, "g-other", "owner@example.com")
+                    second_google_refused = False
+                except google_auth.GoogleSignInError:
+                    second_google_refused = True
+            conn.commit()
+        check(
+            "Google sign-in makes one verified account with no password, and finds it again",
+            first == again and no_password is None and verified,
+        )
+        check(
+            "linking to a never-verified signup clears its password",
+            linked == squatted and squat_hash is None and squat_sub == "g-2",
+        )
+        check("a verified account keeps its password when Google is linked", kept)
+        check("a second Google account cannot take over a linked email", second_google_refused)
+        status, out = await request(
+            app, "POST", "/auth/login", {"email": "new.person@example.com", "password": "whatever1"}
+        )
+        check(
+            "password login on a Google-only account says to use Google",
+            status == 401 and "Google" in str(out.get("detail", "")),
+            f"status={status}",
+        )
+
     lines = timing_log.read_text().splitlines() if timing_log.exists() else []
     leaked = any(sid in line for line in lines)
     tidy = [json.loads(l) for l in lines if "tidy_up" in (json.loads(l).get("parts") or {})]
