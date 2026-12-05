@@ -1,6 +1,7 @@
 # Runs the project's checks on every push and pull request.
 # Backend: offline evals + the database walkthrough (no AI calls, test database only).
 # Frontend: type check + build, lint, render and template checks.
+# Deploy: only for pushes to main, only after both checks pass. Updates resume.ranaparth.in.
 name: CI
 
 on:
@@ -9,7 +10,8 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cut a deploy on main short halfway; other branches just keep the newest run.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -30,8 +32,8 @@ jobs:
           --health-cmd "pg_isready -U resume -d resume_builder"
           --health-interval 2s --health-timeout 3s --health-retries 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
           cache: pip
@@ -54,8 +56,8 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -65,3 +67,37 @@ jobs:
       - run: npm run lint
       - run: npm run check:render
       - run: npm run check:templates -- "$RUNNER_TEMP/templates"
+
+  deploy:
+    needs: [backend, frontend]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the website for the live address
+        working-directory: web
+        run: |
+          npm ci
+          VITE_API_BASE_URL=https://resume.ranaparth.in/api npm run build
+      - name: Set up the deploy key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+      # The key can only run the server's deploy-gate script. It backs up the code and
+      # database, restarts the API, and puts the old code back if the health check fails.
+      - name: Update the API
+        run: git archive HEAD api | gzip | ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes ubuntu@${{ secrets.DEPLOY_HOST }} resume-api
+      - name: Update the website
+        run: tar czf - -C web/dist . | ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes ubuntu@${{ secrets.DEPLOY_HOST }} resume-web
+      - name: Check the live site
+        run: |
+          curl -fsS -o /dev/null https://resume.ranaparth.in/
+          curl -fsS https://resume.ranaparth.in/api/health
