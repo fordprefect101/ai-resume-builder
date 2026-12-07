@@ -12,6 +12,7 @@ import { templateById } from '../../templates/templates'
 import { DesignPanel } from '../../editor/DesignPanel'
 import { designOf, type Design } from '../../editor/design'
 import { PageBreaks } from '../../editor/PageBreaks'
+import { StrengthCard } from '../../editor/StrengthCard'
 import { PersonalDetailsForm } from '../resume/PersonalDetailsForm'
 import { IntelligencePanel } from '../intelligence'
 import { VoiceOrb, type VoiceMood } from '../voice'
@@ -237,6 +238,24 @@ export function WorkspaceScreen({
                   </button>
                   .
                 </p>
+              )}
+              {!contentLocked && canEdit && (
+                <StrengthCard
+                  payload={payload}
+                  pages={pages}
+                  onFit={() => setTab('design')}
+                  onContact={() => {
+                    const basics = payload.inventory.basics
+                    const field = !basics.email ? 'email' : !basics.phone ? 'phone' : null
+                    const header = pageRef.current?.querySelector<HTMLElement>('.pe-header')
+                    header?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                    if (field) {
+                      pageRef.current?.querySelector<HTMLElement>(`[data-edit-id="basics/${field}"]`)?.focus()
+                    } else {
+                      header?.querySelector<HTMLButtonElement>('.pe-link-add')?.click()
+                    }
+                  }}
+                />
               )}
               {!contentLocked && (
                 <SectionsPanel
