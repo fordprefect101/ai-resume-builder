@@ -358,7 +358,9 @@ def _apply_one(payload: dict, edit: dict, created: list) -> dict:
         return payload
     if kind == "set_design":
         resume = dict(payload.get("resume") or {})
-        merged = {**(resume.get("design") or {}), **(edit.get("design") or {})}
+        # replace: true = only the given settings stay (Reset, or clearing one setting).
+        base = {} if edit.get("replace") else (resume.get("design") or {})
+        merged = {**base, **(edit.get("design") or {})}
         resume["design"] = normalize_design(merged)
         return {**payload, "resume": resume}
 

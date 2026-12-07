@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
 import type { AuthUser } from '../../api/authApi'
 import type { BasicsInput, ResumePayload } from '../../types/resume'
 import { ResumeEditor, ResumePreview, type RewriteControls } from '../resume'
@@ -8,7 +8,10 @@ import { FloatingToolbar } from '../../editor/FloatingToolbar'
 import { SectionsPanel } from '../../editor/SectionsPanel'
 import { usePageEditing } from '../../editor/usePageEditing'
 import '../../editor/editor.css'
-import { TEMPLATES, templateById } from '../../templates/templates'
+import { templateById } from '../../templates/templates'
+import { DesignPanel } from '../../editor/DesignPanel'
+import { designOf, type Design } from '../../editor/design'
+import { PageBreaks } from '../../editor/PageBreaks'
 import { PersonalDetailsForm } from '../resume/PersonalDetailsForm'
 import { IntelligencePanel } from '../intelligence'
 import { VoiceOrb, type VoiceMood } from '../voice'
@@ -101,6 +104,19 @@ export function WorkspaceScreen({
   const realResume = version !== null && sessionId !== 'demo'
   const canEdit = realResume && !contentLocked && !activeVariantId
   const save = editor.save
+  const [designDraft, setDesignDraft] = useState<Design | null>(null)
+  const [pages, setPages] = useState(1)
+  const onCount = useCallback((n: number) => setPages(n), [])
+  const shownPayload: ResumePayload = designDraft
+    ? { ...payload, resume: { ...payload.resume, design: designDraft as Record<string, unknown> } }
+    : payload
+  const design = designOf(shownPayload)
+
+  async function saveDesign(next: Design, replace = false) {
+    setDesignDraft(replace ? next : { ...designOf(payload), ...next })
+    await editor.act({ type: 'set_design', design: next, replace })
+    setDesignDraft(null)
+  }
 
   async function undoOrRedo(which: 'undo' | 'redo') {
     await save.flush()
@@ -290,28 +306,16 @@ export function WorkspaceScreen({
           )}
 
           {tab === 'design' && (
-            <div className="pe-panel">
-              <h2 className="pe-panel-heading">Template</h2>
-              <label className="pe-field-row">
-                <span className="visually-hidden">Template</span>
-                <select
-                  value={templateById(payload.templateId).id}
-                  onChange={(event) => onTemplateChange(event.target.value)}
-                >
-                  {(['General', 'Industry'] as const).map((group) => (
-                    <optgroup key={group} label={group}>
-                      {TEMPLATES.filter((t) => t.group === group).map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
-              </label>
-              <p className="pe-panel-note">{templateById(payload.templateId).description}</p>
-              <p className="pe-panel-note">Font, spacing, margins and colour settings come next.</p>
-            </div>
+            <DesignPanel
+              payload={payload}
+              design={design}
+              pages={pages}
+              disabled={!canEdit}
+              pageRef={pageRef}
+              onPreview={setDesignDraft}
+              onSave={saveDesign}
+              onTemplateChange={onTemplateChange}
+            />
           )}
 
           {tab === 'tailor' && (
@@ -330,9 +334,15 @@ export function WorkspaceScreen({
         <section className="pe-stage" aria-label="Your resume">
           <div className="paper-stage" ref={pageRef}>
             <ResumePreview
-              payload={payload}
+              payload={shownPayload}
               variantId={activeVariantId}
               editing={canEdit ? editor.editing : undefined}
+            />
+            <PageBreaks
+              stageRef={pageRef}
+              design={design}
+              version={`${version}-${activeVariantId ?? ''}-${JSON.stringify(designDraft)}`}
+              onCount={onCount}
             />
           </div>
           {canEdit && <FloatingToolbar pageRef={pageRef} />}

@@ -3,6 +3,7 @@ import type { ResumeItem, ResumePayload, ResumeProject } from '../../types/resum
 import { activeProjects, activeVariantView } from '../../types/resume'
 import { templateById } from '../../templates/templates'
 import { blockTitle, isCustomSection, moveInList, pageBlocks } from '../../editor/blocks'
+import { designOf, paperStyle, printPageCss } from '../../editor/design'
 import { ChipList } from '../../editor/ChipList'
 import { Editable } from '../../editor/Editable'
 import type { PageEditing } from '../../editor/editing'
@@ -477,12 +478,18 @@ export function ResumePreview({ payload, variantId = null, editing: editingProp 
   const asideKeys = visible.filter((key) => sidebar.includes(key))
   const mainKeys = visible.filter((key) => !sidebar.includes(key))
 
+  const design = designOf(payload)
+  const { style: paperCss, data: paperData } = paperStyle(design)
+
   return (
     <div
       className={`resume-paper tpl-${template.id}${editing ? ' pe-page' : ''}`}
       data-template={template.id}
       aria-label="Live resume preview"
+      style={paperCss}
+      {...paperData}
     >
+      <style>{`@media print { ${printPageCss(design)} }`}</style>
       {editing ? (
         <HeaderEditor
           payload={payload}

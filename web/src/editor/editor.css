@@ -516,3 +516,47 @@
 /* An unnamed group prints no ":" (it shows "Group name:" only while you work on it). */
 .resume-skill-group:not(:hover):not(:focus-within) .pe-group-name:has(> .pe-editable.is-empty:not(:focus)) { display: none; }
 @media print { .pe-group-name:has(> .pe-editable.is-empty) { display: none !important; } }
+
+/* Design tab */
+.pe-design { display: flex; flex-direction: column; gap: 18px; }
+.pe-design-group { display: flex; flex-direction: column; gap: 8px; }
+.pe-design select { font: inherit; padding: 6px 8px; border: 1px solid var(--pe-line); border-radius: var(--pe-radius); background: var(--pe-surface); color: inherit; }
+.pe-range { display: grid; grid-template-columns: 1fr; gap: 2px; font-size: 13px; color: var(--pe-muted); }
+.pe-range input { width: 100%; accent-color: var(--pe-accent); }
+.pe-range { position: relative; }
+.pe-range-value { position: absolute; right: 0; top: 0; color: var(--pe-ink); font-variant-numeric: tabular-nums; }
+.pe-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.pe-shell .pe-seg button.is-on { border-color: var(--pe-accent); background: var(--pe-accent-soft); color: var(--pe-ink); }
+.pe-swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pe-shell .pe-swatch { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid transparent; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%); }
+.pe-shell .pe-swatch.is-on { border-color: var(--pe-accent); outline: 2px solid var(--pe-surface); outline-offset: -4px; }
+.pe-shell .pe-swatch-none { background: linear-gradient(135deg, #fff 45%, #d92d20 46%, #d92d20 54%, #fff 55%); }
+.pe-swatch-custom { position: relative; overflow: hidden; background: conic-gradient(red, yellow, lime, aqua, blue, magenta, red); cursor: pointer; display: inline-block; }
+.pe-swatch-custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.pe-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: var(--pe-muted); }
+.pe-note-warn, .pe-note-ok { margin: 0; padding: 8px 10px; border-radius: var(--pe-radius); font-size: 13px; }
+.pe-note-warn { background: #fff4e5; color: #7a4b00; }
+.pe-note-ok { background: #e9f6ee; color: #1f5d3a; }
+@media (prefers-color-scheme: dark) {
+  .pe-note-warn { background: #3a2c14; color: #f3cf8f; }
+  .pe-note-ok { background: #17311f; color: #9ad7b0; }
+}
+
+/* Where the PDF starts a new page */
+.pe-page-break {
+  position: absolute;
+  height: 0;
+  border-top: 1px dashed #c3c7cf;
+  pointer-events: none;
+  z-index: 2;
+}
+.pe-page-break span {
+  position: absolute;
+  right: -8px;
+  top: -9px;
+  transform: translateX(100%);
+  font: 11px/1 var(--pe-font, system-ui, sans-serif);
+  color: #8a8a85;
+  white-space: nowrap;
+}
+@media print { .pe-page-break { display: none !important; } }

@@ -1,0 +1,148 @@
+import type { CSSProperties } from 'react'
+import type { ResumePayload } from '../types/resume'
+
+/** Design tab settings (api/design.py cleans the same keys and ranges). */
+export type Design = {
+  font?: 'helvetica' | 'geist' | 'georgia'
+  fontSize?: number
+  lineHeight?: number
+  sectionGap?: number
+  margin?: number
+  paper?: 'a4' | 'letter'
+  headerAlign?: 'center' | 'left'
+  accent?: string
+}
+
+export const RANGES = {
+  fontSize: { min: 9, max: 12, step: 0.5, unit: 'pt' },
+  lineHeight: { min: 1.1, max: 1.6, step: 0.05, unit: '' },
+  sectionGap: { min: 2, max: 20, step: 1, unit: 'px' },
+  margin: { min: 24, max: 80, step: 2, unit: 'px' },
+} as const
+
+/** What a missing value means. The page and the PDF use the same numbers. */
+export const DEFAULT_MARGIN = 56
+export const DEFAULT_GAP = 16
+
+export const FONTS: Array<[NonNullable<Design['font']>, string, string]> = [
+  ['helvetica', 'Helvetica', "'Helvetica Neue', Helvetica, Arial, sans-serif"],
+  ['geist', 'Geist', "Geist, 'Helvetica Neue', Arial, sans-serif"],
+  ['georgia', 'Georgia', "Georgia, 'Times New Roman', serif"],
+]
+
+/** Dark enough to read on white and to survive a black-and-white print. */
+export const ACCENTS: Array<[string, string]> = [
+  ['#1f2937', 'Ink'],
+  ['#2457c5', 'Blue'],
+  ['#1f6f50', 'Green'],
+  ['#8a2b2b', 'Red'],
+  ['#5b3f9e', 'Purple'],
+  ['#0e7490', 'Teal'],
+]
+
+/** Page size in CSS pixels (96 per inch). */
+export const PAPER = {
+  a4: { width: 794, height: 1123, css: 'A4' },
+  letter: { width: 816, height: 1056, css: 'letter' },
+} as const
+
+export function designOf(payload: ResumePayload): Design {
+  return (payload.resume.design ?? {}) as Design
+}
+
+export function paperOf(design: Design) {
+  return PAPER[design.paper ?? 'a4']
+}
+
+export function marginOf(design: Design): number {
+  return design.margin ?? DEFAULT_MARGIN
+}
+
+/** WCAG contrast of a colour against white (1 to 21). */
+export function contrastOnWhite(hex: string): number {
+  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+  const lin = rgb.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+  const lum = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+  return 1.05 / (lum + 0.05)
+}
+
+/** Inline style and data attributes that put the design on the paper. */
+export function paperStyle(design: Design): { style: CSSProperties; data: Record<string, string> } {
+  const style: Record<string, string | number> = { padding: `${marginOf(design)}px` }
+  const data: Record<string, string> = { 'data-paper': design.paper ?? 'a4' }
+  if (design.fontSize) style.fontSize = `${design.fontSize}pt`
+  if (design.lineHeight) style.lineHeight = design.lineHeight
+  if (design.font) style.fontFamily = FONTS.find(([id]) => id === design.font)?.[2] ?? ''
+  if (design.sectionGap !== undefined) {
+    style['--rs-gap'] = `${design.sectionGap}px`
+    data['data-gap'] = 'set'
+  }
+  if (design.accent) {
+    style['--tpl-accent'] = design.accent
+    style['--rs-accent'] = design.accent
+    data['data-accent'] = 'set'
+  }
+  if (design.headerAlign) data['data-align'] = design.headerAlign
+  return { style: style as CSSProperties, data }
+}
+
+/** @page rule for printing: same paper and margins as the page on screen. */
+export function printPageCss(design: Design): string {
+  return `@page { size: ${paperOf(design).css}; margin: ${marginOf(design)}px; }`
+}
+
+/**
+ * Where the PDF will start each new page, measured on the page as drawn. It follows
+ * the print rules: an entry, a bullet or a heading with what follows is not split
+ * across pages unless it is taller than a page. Returns break positions (px from the
+ * top of the paper) and the page count.
+ */
+export function measurePages(paper: HTMLElement, design: Design): { count: number; breaks: number[] } {
+  const margin = marginOf(design)
+  const room = paperOf(design).height - 2 * margin
+  const origin = paper.getBoundingClientRect().top + margin
+  const breaks: number[] = []
+  let pageEnd = room
+  let shift = 0
+  let pending: HTMLElement | null = null // a heading waiting to stay with what follows
+
+  const atoms: HTMLElement[] = []
+  const collect = (el: HTMLElement) => {
+    if (el.offsetHeight === 0 || el.closest('.pe-gutter, .pe-page-break, .pe-add-row')) return
+    if (el.offsetHeight <= room || el.children.length === 0) {
+      atoms.push(el)
+      return
+    }
+    for (const child of Array.from(el.children) as HTMLElement[]) collect(child)
+  }
+  const header = paper.querySelector<HTMLElement>('.resume-header')
+  if (header) collect(header)
+  for (const section of Array.from(paper.querySelectorAll<HTMLElement>('.resume-section'))) {
+    for (const part of Array.from(section.children) as HTMLElement[]) collect(part)
+  }
+  // Two columns: take the parts in the order they sit down the page.
+  const unique = Array.from(new Set(atoms)).sort(
+    (a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top
+  )
+
+  for (const el of unique) {
+    const rect = el.getBoundingClientRect()
+    const top = rect.top - origin + shift
+    const bottom = top + rect.height
+    if (top >= pageEnd) {
+      while (top >= pageEnd) {
+        breaks.push(pageEnd - shift)
+        pageEnd += room
+      }
+    } else if (bottom > pageEnd + 0.5 && rect.height <= room) {
+      // Pushed to the next page whole, with its heading if one is waiting.
+      const startEl = pending ?? el
+      const startTop = startEl.getBoundingClientRect().top - origin + shift
+      breaks.push(startTop - shift)
+      shift += pageEnd - startTop
+      pageEnd += room
+    }
+    pending = el.tagName === 'H2' ? el : null
+  }
+  return { count: breaks.length + 1, breaks }
+}
