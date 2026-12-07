@@ -106,6 +106,8 @@ export function WorkspaceScreen({
   const canEdit = realResume && !contentLocked && !activeVariantId
   const save = editor.save
   const [designDraft, setDesignDraft] = useState<Design | null>(null)
+  /** Phones show one thing at a time: the page, or the tools for the current tab. */
+  const [phoneView, setPhoneView] = useState<'page' | 'tools'>('page')
   const [pages, setPages] = useState(1)
   const onCount = useCallback((n: number) => setPages(n), [])
   const shownPayload: ResumePayload = designDraft
@@ -151,7 +153,7 @@ export function WorkspaceScreen({
   ] as const
 
   return (
-    <main className="pe-shell">
+    <main className="pe-shell" data-phone-view={phoneView}>
       <header className="pe-topbar">
         <div className="pe-topbar-left">
           <button type="button" className="pe-home" onClick={onGoHome} title="Home">
@@ -219,6 +221,27 @@ export function WorkspaceScreen({
           {save.message || status}
         </div>
       )}
+
+      <div className="pe-phone-switch" role="tablist" aria-label="Show">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={phoneView === 'page'}
+          className={phoneView === 'page' ? 'is-on' : undefined}
+          onClick={() => setPhoneView('page')}
+        >
+          Page
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={phoneView === 'tools'}
+          className={phoneView === 'tools' ? 'is-on' : undefined}
+          onClick={() => setPhoneView('tools')}
+        >
+          {tab === 'edit' ? 'Sections and strength' : tab === 'design' ? 'Design settings' : 'Tailor'}
+        </button>
+      </div>
 
       <div className="pe-body">
         <aside className="pe-left">

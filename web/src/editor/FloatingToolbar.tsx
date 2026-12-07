@@ -89,7 +89,7 @@ export function FloatingToolbar({ pageRef }: Props) {
     document.execCommand(command)
   }
   const top = Math.max(8, rect.top - 44)
-  const left = Math.min(Math.max(8, rect.left), window.innerWidth - 8 - 420)
+  const left = Math.max(8, Math.min(rect.left, window.innerWidth - 8 - 240))
 
   return (
     <div

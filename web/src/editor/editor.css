@@ -585,3 +585,33 @@
 .pe-check-text > span { color: var(--pe-muted); }
 .pe-checks-all > summary { cursor: pointer; color: var(--pe-muted); font-size: 13px; margin-bottom: 8px; }
 .pe-page .pe-flag { background: #fff3c4 !important; box-shadow: 0 0 0 3px #fff3c4; border-radius: 2px; transition: background 0.3s; }
+
+/* Phones: one thing at a time (the page, or the tools), and the page reflows to the
+   screen so it can be typed on. The PDF still uses the real page size. */
+.pe-phone-switch { display: none; }
+@media screen and (max-width: 760px) {
+  .pe-phone-switch {
+    display: flex;
+    gap: 4px;
+    padding: 8px 12px;
+    background: var(--pe-surface);
+    border-bottom: 1px solid var(--pe-line);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .pe-shell .pe-phone-switch button { flex: 1; }
+  .pe-shell .pe-phone-switch button.is-on { border-color: var(--pe-accent); background: var(--pe-accent-soft); }
+  .pe-shell[data-phone-view="page"] .pe-left { display: none; }
+  .pe-shell[data-phone-view="tools"] .pe-stage { display: none; }
+  .pe-stage { padding: 8px; }
+  .resume-paper { width: 100% !important; min-height: 0 !important; padding: 20px 18px !important; }
+  .pe-page-break { display: none; }
+  /* No pointer to hover with: the handle sits just above the row you tapped. */
+  .pe-gutter { left: auto; right: 0; top: -24px; width: auto; }
+  .pe-gutter-point { left: auto; right: 0; top: -24px; }
+  .pe-shell .pe-gutter-button { min-width: 32px; height: 28px; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 15%); }
+  .pe-chip-remove { display: inline; }
+  .pe-section-list li .pe-eye { opacity: 1 !important; }
+}
+@media print { .pe-phone-switch { display: none !important; } }
