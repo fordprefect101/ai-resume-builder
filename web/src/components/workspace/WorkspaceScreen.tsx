@@ -335,7 +335,7 @@ export function WorkspaceScreen({
               editing={canEdit ? editor.editing : undefined}
             />
           </div>
-          {canEdit && <FloatingToolbar pageRef={pageRef} editor={editor} />}
+          {canEdit && <FloatingToolbar pageRef={pageRef} />}
         </section>
       </div>
 

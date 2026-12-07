@@ -1,13 +1,20 @@
 import { Fragment, type ReactNode } from 'react'
 import type { ResumeItem, ResumePayload, ResumeProject } from '../../types/resume'
 import { activeProjects, activeVariantView } from '../../types/resume'
-import { orderSections, templateById } from '../../templates/templates'
+import { templateById } from '../../templates/templates'
+import { blockTitle, isCustomSection, moveInList, pageBlocks } from '../../editor/blocks'
+import { ChipList } from '../../editor/ChipList'
 import { Editable } from '../../editor/Editable'
 import type { PageEditing } from '../../editor/editing'
+import { HeaderEditor } from '../../editor/HeaderEditor'
 import { escapePlain } from '../../editor/marks'
 import { Marked } from '../../editor/Marked'
+import { Gutter, Sortable, type MenuItem } from '../../editor/Menu'
 import { PointList } from '../../editor/PointList'
 import { POINT_SECTIONS } from '../../editor/points'
+import { AddEntry } from '../../editor/AddEntry'
+import { SkillsEditor, SkillsText } from '../../editor/SkillsBlock'
+import { SortList } from '../../editor/sort'
 
 type Props = {
   payload: ResumePayload
@@ -75,24 +82,14 @@ function text(value: unknown): string {
 }
 
 function list(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.map((item) => String(item)).filter(Boolean)
-    : []
+  return Array.isArray(value) ? value.map((item) => String(item)).filter(Boolean) : []
 }
 
 function dateRange(item: ResumeItem): string {
   return [text(item.startDate), text(item.endDate)].filter(Boolean).join(' – ')
 }
 
-function ItemHeader({
-  primary,
-  secondary,
-  meta,
-}: {
-  primary: ReactNode
-  secondary?: ReactNode
-  meta?: ReactNode
-}) {
+function ItemHeader({ primary, secondary, meta }: { primary: ReactNode; secondary?: ReactNode; meta?: ReactNode }) {
   return (
     <div className="resume-item-heading">
       <div>
@@ -110,47 +107,69 @@ function Dates({ ctx }: { ctx: Ctx }) {
     <span className="pe-joined">
       <Field ctx={ctx} field="startDate" label="Start date" />
       <span className="pe-sep"> – </span>
-      <Field ctx={ctx} field="endDate" label="End date" />
+      <Field ctx={ctx} field="endDate" label="End date or Present" />
+    </span>
+  )
+}
+
+/** Technologies of a project, "React · FastAPI"; chips you can change on the page. */
+function Technologies({ ctx, project }: { ctx: Ctx; project?: ResumeProject }) {
+  const values = list(project ? project.technologies : ctx.item.technologies)
+  const { editing, section, item } = ctx
+  if (!editing) return values.length ? <span>{values.join(' · ')}</span> : null
+  return (
+    <span className="pe-tech">
+      <ChipList
+        noun="technology"
+        idPrefix={`${section}/${item.id}/${project?.id ?? ''}/tech`}
+        values={values}
+        onChange={(next) =>
+          project
+            ? editing.setProjectField(section, item.id, project.id, 'technologies', next)
+            : editing.setList(section, item.id, 'technologies', next)
+        }
+      />
     </span>
   )
 }
 
 /**
  * A project done inside a job. A project with no points yet is left off the paper,
- * so there is never a heading with nothing under it. Keys are positions, not text,
- * because two points can repeat.
+ * so there is never a heading with nothing under it.
  */
 function ProjectView({ ctx, project }: { ctx: Ctx; project: ResumeProject }) {
   const points = list(project.bullets)
   if (points.length === 0 && !ctx.editing) return null
-  const technologies = list(project.technologies)
-
+  const { editing, section, item } = ctx
   return (
     <div className="resume-project">
       <h3 className="resume-project-heading">
-        <strong>{project.name || 'Untitled project'}</strong>
-        {technologies.length > 0 && <span>{technologies.join(' · ')}</span>}
+        <strong>
+          {editing ? (
+            <Editable
+              value={project.name}
+              editId={`${section}/${item.id}/p:${project.id}/name`}
+              label="Project name"
+              data={{ kind: 'field' }}
+              onChange={(name) => name.trim() && editing.setProjectField(section, item.id, project.id, 'name', name)}
+            />
+          ) : (
+            project.name || 'Untitled project'
+          )}
+        </strong>
+        <Technologies ctx={ctx} project={project} />
       </h3>
       <Points ctx={ctx} projectId={project.id} fallback={points} />
     </div>
   )
 }
 
-function ResumeItemView({ ctx }: { ctx: Ctx }) {
-  const { section, item, editing } = ctx
+function ItemBody({ ctx }: { ctx: Ctx }) {
+  const { section, item } = ctx
   const bullets = list(item.bullets)
-  const article = (children: ReactNode) => (
-    <article
-      className={`resume-item${editing ? ' pe-item' : ''}`}
-      data-pe-section={editing ? section : undefined}
-      data-pe-item={editing ? item.id : undefined}
-    >
-      {children}
-    </article>
-  )
 
   if (section === 'experience') {
-    return article(
+    return (
       <>
         <ItemHeader
           primary={<Field ctx={ctx} field="title" label="Job title" />}
@@ -166,12 +185,13 @@ function ResumeItemView({ ctx }: { ctx: Ctx }) {
   }
 
   if (section === 'projects') {
-    const technologies = list(item.technologies)
-    return article(
+    const dated = Boolean(ctx.editing || dateRange(item))
+    return (
       <>
         <ItemHeader
           primary={<Field ctx={ctx} field="name" label="Project name" />}
-          secondary={technologies.join(' · ')}
+          secondary={<Technologies ctx={ctx} />}
+          meta={dated ? <Dates ctx={ctx} /> : undefined}
         />
         <Description ctx={ctx} />
         <Points ctx={ctx} fallback={bullets} />
@@ -180,14 +200,11 @@ function ResumeItemView({ ctx }: { ctx: Ctx }) {
   }
 
   if (section === 'education') {
-    return article(
+    return (
       <ItemHeader
         primary={<Field ctx={ctx} field="degree" label="Degree" />}
         secondary={
-          <Joined
-            ctx={ctx}
-            fields={[['institution', 'School or college'], ['location', 'Location'], ['score', 'Score']]}
-          />
+          <Joined ctx={ctx} fields={[['institution', 'School or college'], ['location', 'Location'], ['score', 'Score']]} />
         }
         meta={<Dates ctx={ctx} />}
       />
@@ -195,7 +212,7 @@ function ResumeItemView({ ctx }: { ctx: Ctx }) {
   }
 
   if (section === 'achievements') {
-    return article(
+    return (
       <>
         <ItemHeader
           primary={<Field ctx={ctx} field="title" label="Achievement" />}
@@ -212,7 +229,7 @@ function ResumeItemView({ ctx }: { ctx: Ctx }) {
     .filter((f) => text(item[f]))
     .map((f): [string, string] => [f, f[0].toUpperCase() + f.slice(1)])
   const dated = text(item.date) || !text(item.startDate)
-  return article(
+  return (
     <>
       <ItemHeader
         primary={<Field ctx={ctx} field={primaryField} label="Title" />}
@@ -220,123 +237,245 @@ function ResumeItemView({ ctx }: { ctx: Ctx }) {
         meta={dated ? <Field ctx={ctx} field="date" label="Date" /> : <Dates ctx={ctx} />}
       />
       <Description ctx={ctx} />
-      {(POINT_SECTIONS.has(section) || bullets.length > 0) && (
-        <Points ctx={ctx} fallback={bullets} />
-      )}
+      {(POINT_SECTIONS.has(section) || bullets.length > 0) && <Points ctx={ctx} fallback={bullets} />}
     </>
   )
 }
 
+function EntryView({ ctx, index, count }: { ctx: Ctx; index: number; count: number }) {
+  const { section, item, editing } = ctx
+  if (!editing) {
+    return (
+      <article className="resume-item">
+        <ItemBody ctx={ctx} />
+      </article>
+    )
+  }
+  const menu: MenuItem[] = [
+    { label: 'Move up', disabled: index === 0, onSelect: () => editing.moveItem(section, item.id, -1) },
+    { label: 'Move down', disabled: index === count - 1, onSelect: () => editing.moveItem(section, item.id, 1) },
+    { label: 'Duplicate', onSelect: () => void editing.act({ type: 'duplicate_item', section, itemId: item.id }) },
+    'sep',
+    {
+      label: 'Remove from this resume',
+      onSelect: () => void editing.act({ type: 'remove_item', section, itemId: item.id }),
+    },
+    {
+      label: 'Delete for good…',
+      danger: true,
+      confirm: 'Delete this whole entry for good? It leaves your master resume too.',
+      onSelect: () => void editing.act({ type: 'delete_item', section, itemId: item.id }),
+    },
+  ]
+  return (
+    <Sortable id={`entry:${item.id}`}>
+      {({ setNodeRef, style, handleProps }) => (
+        <article
+          ref={setNodeRef}
+          style={style}
+          className="resume-item pe-item pe-hoverable"
+          data-pe-section={section}
+          data-pe-item={item.id}
+        >
+          <Gutter
+            className="pe-gutter-entry"
+            handleProps={handleProps}
+            dragLabel="Move entry"
+            menuLabel="More for this entry"
+            menu={menu}
+          />
+          <ItemBody ctx={ctx} />
+        </article>
+      )}
+    </Sortable>
+  )
+}
+
 export function ResumePreview({ payload, variantId = null, editing: editingProp }: Props) {
-  const { basics, skills, sections } = payload.inventory
+  const { basics, sections } = payload.inventory
   const view = activeVariantView(payload, variantId)
   // A variant is a saved tailored copy; it is shown read-only.
   const editing = variantId ? undefined : editingProp
   const { includedIds, summary } = view
   const template = templateById(payload.templateId)
-  const sectionOrder = orderSections(view.sectionOrder, template)
+  const own = !variantId
+  const order = pageBlocks(payload, template, view.sectionOrder, own)
+  const hidden = new Set(own ? payload.resume.hiddenBlocks ?? [] : [])
   const title = 'title' in view ? view.title : payload.resume.title
   const contact = [basics.email, basics.phone, basics.location].filter(Boolean)
   const personal = payload.personalDetails ?? {}
-  const personalCandidates: Array<[string, string | undefined]> = [
-    ['Date of birth', personal.dateOfBirth],
-    ["Father's name", personal.fatherName],
-    ['Gender', personal.gender],
-    ['Marital status', personal.maritalStatus],
-    ['Nationality', personal.nationality],
-  ]
-  const personalRows = personalCandidates.filter(
-    (row): row is [string, string] => Boolean(row[1])
-  )
-  const skillsBlock = (skills.length > 0 || editing) && (
-    <section className={`resume-section${skills.length ? '' : ' pe-empty-block'}`}>
-      <h2>Skills</h2>
-      <p>
-        {editing ? (
-          <Editable
-            value={skills.join(' · ')}
-            editId="skills"
-            label="Skills, separated by ·  or commas"
-            data={{ kind: 'skills' }}
-            onChange={(next) =>
-              editing.setSkills(next.split(/\s*[·,;]\s*/).map((s) => s.trim()).filter(Boolean))
-            }
-          />
-        ) : (
-          skills.join(' · ')
-        )}
-      </p>
-    </section>
-  )
+  const personalRows = (
+    [
+      ['Date of birth', personal.dateOfBirth],
+      ["Father's name", personal.fatherName],
+      ['Gender', personal.gender],
+      ['Marital status', personal.maritalStatus],
+      ['Nationality', personal.nationality],
+    ] as Array<[string, string | undefined]>
+  ).filter((row): row is [string, string] => Boolean(row[1]))
 
-  const sidebar = template.sidebar ?? []
-  const summaryMarked = payload.resume.summaryMarks && !variantId
-    ? summary ?? ''
-    : escapePlain(summary ?? '')
-  const summaryBlock = (
-    <section className={`resume-section${summary ? '' : ' pe-empty-block'}`}>
-      <h2>{template.summaryLabel}</h2>
-      <p>
-        {editing ? (
-          <Editable
-            rich
-            value={summaryMarked}
-            editId="summary"
-            label="Summary"
-            placeholder="Two or three lines: who you are and what you are best at"
-            data={{ kind: 'summary' }}
-            onChange={(next) => editing.setSummary(next)}
-          />
-        ) : (
-          <Marked text={summaryMarked} />
-        )}
-      </p>
-    </section>
-  )
-  const renderSection = (sectionKey: string) => {
+  const summaryMarked = payload.resume.summaryMarks && !variantId ? summary ?? '' : escapePlain(summary ?? '')
 
-        const section = sections[sectionKey]
-        if (!section) return null
-        const visible = new Set(includedIds[sectionKey] ?? [])
-        const items = section.items.filter((item) => visible.has(item.id))
-        if (items.length === 0) return null
-        const ownTitle = !template.sectionTitles?.[sectionKey]
-        const heading =
-          editing && ownTitle ? (
+  /** Which blocks print: shown, and with something in them (editing also shows empty summary/skills). */
+  const visible = order.filter((key) => {
+    if (hidden.has(key)) return false
+    if (key === 'summary') return Boolean(summary) || Boolean(editing)
+    if (key === 'skills') return payload.inventory.skills.length > 0 || Boolean(editing)
+    const section = sections[key]
+    if (!section) return false
+    const shown = new Set(includedIds[key] ?? [])
+    return section.items.some((item) => shown.has(item.id))
+  })
+
+  const heading = (key: string) =>
+    editing ? (
+      <Editable
+        value={blockTitle(payload, template, key)}
+        editId={`title:${key}`}
+        label="Section heading"
+        data={{ kind: 'title', section: key }}
+        onChange={(next) => editing.setBlockTitle(key, next)}
+      />
+    ) : (
+      blockTitle(payload, template, key)
+    )
+
+  const blockBody = (key: string): ReactNode => {
+    if (key === 'summary') {
+      return (
+        <p>
+          {editing ? (
             <Editable
-              value={section.title}
-              editId={`title:${sectionKey}`}
-              label="Section title"
-              data={{ kind: 'title', section: sectionKey }}
-              onChange={(next) => next && editing.setSectionTitle(sectionKey, next)}
+              rich
+              value={summaryMarked}
+              editId="summary"
+              label="Summary"
+              placeholder="Two or three lines: who you are and what you are best at"
+              data={{ kind: 'summary' }}
+              onChange={(next) => editing.setSummary(next)}
             />
           ) : (
-            template.sectionTitles?.[sectionKey] ?? section.title
-          )
+            <Marked text={summaryMarked} />
+          )}
+        </p>
+      )
+    }
+    if (key === 'skills') {
+      return editing ? <SkillsEditor payload={payload} editing={editing} /> : <SkillsText payload={payload} />
+    }
+    const section = sections[key]
+    const shown = new Set(includedIds[key] ?? [])
+    const items = section.items.filter((item) => shown.has(item.id))
+    if (key === 'languages' && !editing) {
+      return <p>{items.map((item) => languageLine(item)).join(' · ')}</p>
+    }
+    const entries = items.map((item, index) => (
+      <EntryView key={item.id} ctx={{ payload, editing, section: key, item }} index={index} count={items.length} />
+    ))
+    if (!editing) return entries
+    const ids = items.map((item) => `entry:${item.id}`)
+    return (
+      <>
+        <SortList
+          ids={ids}
+          onMove={(from, to) => {
+            const all = section.items.map((i) => i.id)
+            const next = moveInList(all, all.indexOf(items[from].id), all.indexOf(items[to].id))
+            editing.reorderItems(key, next)
+          }}
+        >
+          {entries}
+        </SortList>
+        <AddEntry section={key} editing={editing} />
+      </>
+    )
+  }
 
-        if (sectionKey === 'languages') {
-          return (
-            <section className="resume-section" key={sectionKey}>
-              <h2>{template.sectionTitles?.[sectionKey] ?? section.title}</h2>
-              <p>
-                {items.map((item) => languageLine(item)).join(' · ')}
-              </p>
-            </section>
-          )
-        }
+  const blockMenu = (key: string, column: string[]): MenuItem[] => {
+    if (!editing) return []
+    const at = column.indexOf(key)
+    const move = (to: number) => {
+      const target = column[to]
+      editing.setBlockOrder(moveInList(order, order.indexOf(key), order.indexOf(target)))
+    }
+    const items: MenuItem[] = [
+      { label: 'Move up', disabled: at <= 0, onSelect: () => move(at - 1) },
+      { label: 'Move down', disabled: at >= column.length - 1, onSelect: () => move(at + 1) },
+      {
+        label: 'Rename',
+        onSelect: () => {
+          const el = document.querySelector<HTMLElement>(`[data-edit-id="${CSS.escape(`title:${key}`)}"]`)
+          el?.focus()
+          if (el) window.getSelection()?.selectAllChildren(el)
+        },
+      },
+      'sep',
+      { label: 'Hide from this resume', onSelect: () => editing.hideBlock(key, true) },
+    ]
+    if (isCustomSection(key)) {
+      items.push({
+        label: 'Delete section…',
+        danger: true,
+        confirm: 'Delete this section and everything in it for good?',
+        onSelect: () => void editing.act({ type: 'delete_section', section: key }),
+      })
+    }
+    return items
+  }
 
-        return (
-          <section className="resume-section" key={sectionKey} data-pe-section-block={sectionKey}>
-            <h2>{heading}</h2>
-            {items.map((item) => (
-              <ResumeItemView
-                key={item.id}
-                ctx={{ payload, editing, section: sectionKey, item }}
-              />
-            ))}
+  const renderBlock = (key: string, column: string[]) => {
+    const empty =
+      (key === 'summary' && !summary) || (key === 'skills' && payload.inventory.skills.length === 0)
+    const className = `resume-section${empty ? ' pe-empty-block' : ''}${key === 'skills' ? ' resume-skills' : ''}`
+    if (!editing) {
+      return (
+        <section className={className} key={key}>
+          <h2>{heading(key)}</h2>
+          {blockBody(key)}
+        </section>
+      )
+    }
+    return (
+      <Sortable key={key} id={`block:${key}`}>
+        {({ setNodeRef, style, handleProps }) => (
+          <section
+            ref={setNodeRef}
+            style={style}
+            className={`${className} pe-block pe-hoverable`}
+            data-pe-section-block={key}
+          >
+            <Gutter
+              className="pe-gutter-block"
+              handleProps={handleProps}
+              dragLabel={`Move ${blockTitle(payload, template, key)}`}
+              menuLabel={`More for ${blockTitle(payload, template, key)}`}
+              menu={blockMenu(key, column)}
+            />
+            <h2>{heading(key)}</h2>
+            {blockBody(key)}
           </section>
-        )
-      }
+        )}
+      </Sortable>
+    )
+  }
+
+  const renderColumn = (keys: string[]) => {
+    if (!editing) return keys.map((key) => renderBlock(key, keys))
+    return (
+      <SortList
+        ids={keys.map((key) => `block:${key}`)}
+        onMove={(from, to) =>
+          editing.setBlockOrder(moveInList(order, order.indexOf(keys[from]), order.indexOf(keys[to])))
+        }
+      >
+        {keys.map((key) => renderBlock(key, keys))}
+      </SortList>
+    )
+  }
+
+  const sidebar = template.sidebar ?? []
+  const asideKeys = visible.filter((key) => sidebar.includes(key))
+  const mainKeys = visible.filter((key) => !sidebar.includes(key))
 
   return (
     <div
@@ -344,43 +483,37 @@ export function ResumePreview({ payload, variantId = null, editing: editingProp 
       data-template={template.id}
       aria-label="Live resume preview"
     >
-      <header className="resume-header">
-        <h1>{basics.fullName || 'Your Name'}</h1>
-        {title && title !== 'General Resume' && (
-          <p className="resume-variant-title">{title}</p>
-        )}
-        {contact.length > 0 && <p>{contact.join(' · ')}</p>}
-        {(basics.links ?? []).length > 0 && (
-          <nav aria-label="Profile links">
-            {(basics.links ?? []).map((link, index) => (
-              <a key={`${link.label ?? 'link'}-${link.url ?? index}`} href={link.url}>
-                {link.label || link.url}
-              </a>
-            ))}
-          </nav>
-        )}
-      </header>
-
-      {(summary || editing) && !sidebar.length && summaryBlock}
-
-      {template.skillsPosition === 'top' && !template.sidebar?.includes('skills') && skillsBlock}
-
-      {sidebar.length > 0 ? (
-        <div className="resume-columns">
-          <aside className="resume-aside">
-            {sidebar.includes('skills') && skillsBlock}
-            {sectionOrder.filter((key) => sidebar.includes(key)).map(renderSection)}
-          </aside>
-          <div className="resume-main">
-            {(summary || editing) && summaryBlock}
-            {sectionOrder.filter((key) => !sidebar.includes(key)).map(renderSection)}
-          </div>
-        </div>
+      {editing ? (
+        <HeaderEditor
+          payload={payload}
+          editing={editing}
+          title={title && title !== 'General Resume' ? title : undefined}
+        />
       ) : (
-        sectionOrder.map(renderSection)
+        <header className="resume-header">
+          <h1>{basics.fullName || 'Your Name'}</h1>
+          {title && title !== 'General Resume' && <p className="resume-variant-title">{title}</p>}
+          {contact.length > 0 && <p>{contact.join(' · ')}</p>}
+          {(basics.links ?? []).length > 0 && (
+            <nav aria-label="Profile links">
+              {(basics.links ?? []).map((link, index) => (
+                <a key={`${link.label ?? 'link'}-${link.url ?? index}`} href={link.url}>
+                  {link.label || link.url}
+                </a>
+              ))}
+            </nav>
+          )}
+        </header>
       )}
 
-      {template.skillsPosition === 'bottom' && skillsBlock}
+      {asideKeys.length > 0 ? (
+        <div className="resume-columns">
+          <aside className="resume-aside">{renderColumn(asideKeys)}</aside>
+          <div className="resume-main">{renderColumn(mainKeys)}</div>
+        </div>
+      ) : (
+        renderColumn(mainKeys)
+      )}
 
       {template.personalDetails && personalRows.length > 0 && (
         <section className="resume-section resume-personal">

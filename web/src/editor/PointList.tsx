@@ -3,8 +3,34 @@ import { Editable } from './Editable'
 import type { PageEditing } from './editing'
 import { escapePlain, htmlToMarks, plainText } from './marks'
 import { Marked } from './Marked'
-import { pointsKeyId, pointTexts, type PointsKey } from './points'
-import type { ResumePayload } from '../types/resume'
+import { Gutter, Sortable, type MenuItem } from './Menu'
+import { POINT_SECTIONS, pointsKeyId, pointTexts, type PointsKey } from './points'
+import { SortList } from './sort'
+import { activeProjects, type ResumeItem, type ResumePayload } from '../types/resume'
+
+function entryLabel(item: ResumeItem): string {
+  const name = [item.title, item.name, item.role].find((v) => typeof v === 'string' && v.trim())
+  const at = [item.company, item.organization].find((v) => typeof v === 'string' && v.trim())
+  return [name, at].filter(Boolean).join(' · ') || 'Untitled entry'
+}
+
+/** Every other bullet list on this resume a bullet could move to. */
+function moveTargets(payload: ResumePayload, from: PointsKey): Array<{ key: PointsKey; label: string }> {
+  const out: Array<{ key: PointsKey; label: string }> = []
+  for (const section of payload.resume.sectionOrder) {
+    if (!POINT_SECTIONS.has(section)) continue
+    const shown = new Set(payload.resume.includedIds[section] ?? [])
+    for (const item of payload.inventory.sections[section]?.items ?? []) {
+      if (!shown.has(item.id)) continue
+      const label = entryLabel(item)
+      out.push({ key: { section, itemId: item.id, projectId: null }, label })
+      for (const project of activeProjects(item)) {
+        out.push({ key: { section, itemId: item.id, projectId: project.id }, label: `${label} › ${project.name}` })
+      }
+    }
+  }
+  return out.filter((t) => pointsKeyId(t.key) !== pointsKeyId(from))
+}
 
 type Props = {
   payload: ResumePayload
@@ -38,6 +64,34 @@ export function PointList({ payload, pointsKey, fallback, editing }: Props) {
 
   const id = pointsKeyId(pointsKey)
   const save = (next: string[], now = false) => editing.setPoints(pointsKey, next, now)
+  const ids = texts.map((_, index) => `${id}#${index}`)
+  const targets = moveTargets(payload, pointsKey)
+  const removePoint = async (index: number, forGood: boolean) => {
+    const pointId = await editing.pointId(pointsKey, index)
+    if (pointId) await editing.act({ type: forGood ? 'delete_point' : 'remove_point', pointId })
+  }
+  const menu = (index: number): MenuItem[] => [
+    { label: 'Move up', disabled: index === 0, onSelect: () => editing.movePoint(pointsKey, index, index - 1) },
+    {
+      label: 'Move down',
+      disabled: index >= texts.length - 1,
+      onSelect: () => editing.movePoint(pointsKey, index, index + 1),
+    },
+    ...(targets.length
+      ? (['sep', ...targets.map((t) => ({
+          label: `Move to ${t.label}`,
+          onSelect: () => editing.movePointTo(pointsKey, index, t.key),
+        }))] as MenuItem[])
+      : []),
+    'sep',
+    { label: 'Remove from this resume', onSelect: () => void removePoint(index, false) },
+    {
+      label: 'Delete for good…',
+      danger: true,
+      confirm: 'Delete this bullet for good? It leaves your master resume too.',
+      onSelect: () => void removePoint(index, true),
+    },
+  ]
   const data = (index: number) => ({
     kind: 'point',
     section: pointsKey.section,
@@ -47,6 +101,7 @@ export function PointList({ payload, pointsKey, fallback, editing }: Props) {
   })
 
   return (
+    <SortList ids={ids} onMove={(from, to) => editing.movePoint(pointsKey, from, to)}>
     <ul
       className="pe-points"
       onBlur={(event) => {
@@ -56,7 +111,18 @@ export function PointList({ payload, pointsKey, fallback, editing }: Props) {
       }}
     >
       {texts.map((text, index) => (
-        <li key={index}>
+        <Sortable key={index} id={ids[index]} disabled={!text}>
+        {({ setNodeRef, style, handleProps }) => (
+        <li ref={setNodeRef} style={style} className="pe-hoverable">
+          {text && (
+            <Gutter
+              className="pe-gutter-point"
+              handleProps={handleProps}
+              dragLabel="Move bullet"
+              menuLabel="More for this bullet"
+              menu={menu(index)}
+            />
+          )}
           <Editable
             rich
             value={text}
@@ -111,6 +177,8 @@ export function PointList({ payload, pointsKey, fallback, editing }: Props) {
             }}
           />
         </li>
+        )}
+        </Sortable>
       ))}
       <li className="pe-add-point" aria-hidden={texts.length > 0 ? undefined : false}>
         <button
@@ -125,5 +193,6 @@ export function PointList({ payload, pointsKey, fallback, editing }: Props) {
         </button>
       </li>
     </ul>
+    </SortList>
   )
 }

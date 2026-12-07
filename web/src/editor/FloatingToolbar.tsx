@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { safeUrl } from './marks'
-import type { PageEditor } from './usePageEditing'
 
 type Target = {
   el: HTMLElement
@@ -31,19 +30,17 @@ function readTarget(el: HTMLElement): Target {
 
 type Props = {
   pageRef: RefObject<HTMLElement | null>
-  editor: PageEditor
 }
 
 /**
- * The small bar above the line being edited: formatting, moving the entry, and
- * the two ways to take something off: "Remove from this resume" (kept in the
- * master resume, can be added back) and "Delete for good" (asks first).
- * Buttons keep the caret where it is (mousedown is cancelled).
+ * The small bar above the text being edited: bold, italic, underline and links.
+ * Moving and removing live in each block's "⋯" menu. Buttons keep the caret where
+ * it is (mousedown is cancelled). Plain fields (dates, names) show no bar.
  */
-export function FloatingToolbar({ pageRef, editor }: Props) {
+export function FloatingToolbar({ pageRef }: Props) {
   const [target, setTarget] = useState<Target | null>(null)
   const [rect, setRect] = useState<DOMRect | null>(null)
-  const [mode, setMode] = useState<'tools' | 'link' | 'confirm-point' | 'confirm-entry'>('tools')
+  const [mode, setMode] = useState<'tools' | 'link'>('tools')
   const [linkUrl, setLinkUrl] = useState('https://')
   const [linkError, setLinkError] = useState('')
   const savedRange = useRef<Range | null>(null)
@@ -85,31 +82,12 @@ export function FloatingToolbar({ pageRef, editor }: Props) {
     }
   }, [pageRef])
 
-  if (!target || !rect || !target.el.isConnected) return null
+  if (!target || !rect || !target.el.isConnected || !target.rich) return null
 
   const keep = (event: React.MouseEvent) => event.preventDefault()
   const format = (command: 'bold' | 'italic' | 'underline') => {
     document.execCommand(command)
   }
-  const close = () => {
-    target.el.blur()
-    setTarget(null)
-  }
-
-  const removePoint = async (forGood: boolean) => {
-    const p = target.point
-    if (!p) return
-    const id = await editor.pointAt(p, p.index)
-    close()
-    if (id) await editor.act({ type: forGood ? 'delete_point' : 'remove_point', pointId: id })
-  }
-  const removeEntry = async (forGood: boolean) => {
-    const e = target.entry
-    if (!e) return
-    close()
-    await editor.act({ type: forGood ? 'delete_item' : 'remove_item', section: e.section, itemId: e.itemId })
-  }
-
   const top = Math.max(8, rect.top - 44)
   const left = Math.min(Math.max(8, rect.left), window.innerWidth - 8 - 420)
 
@@ -147,53 +125,6 @@ export function FloatingToolbar({ pageRef, editor }: Props) {
                 }}
               >
                 Link
-              </button>
-            </div>
-          )}
-          {target.entry && (
-            <div className="pe-tool-group">
-              <button
-                type="button"
-                title="Move this entry up"
-                onClick={() => editor.moveItem(target.entry!.section, target.entry!.itemId, -1)}
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                title="Move this entry down"
-                onClick={() => editor.moveItem(target.entry!.section, target.entry!.itemId, 1)}
-              >
-                ↓
-              </button>
-            </div>
-          )}
-          {(target.point || target.entry) && (
-            <div className="pe-tool-group">
-              {target.point && (
-                <button
-                  type="button"
-                  title="Kept in your master resume; add it back any time"
-                  onClick={() => void removePoint(false)}
-                >
-                  Remove bullet
-                </button>
-              )}
-              {target.entry && (
-                <button
-                  type="button"
-                  title="Kept in your master resume; add it back any time"
-                  onClick={() => void removeEntry(false)}
-                >
-                  Remove entry
-                </button>
-              )}
-              <button
-                type="button"
-                className="pe-danger"
-                onClick={() => setMode(target.point ? 'confirm-point' : 'confirm-entry')}
-              >
-                Delete…
               </button>
             </div>
           )}
@@ -242,32 +173,6 @@ export function FloatingToolbar({ pageRef, editor }: Props) {
         </form>
       )}
 
-      {(mode === 'confirm-point' || mode === 'confirm-entry') && (
-        <div className="pe-tool-group pe-confirm">
-          <span>
-            {mode === 'confirm-point'
-              ? 'Delete this bullet for good? It leaves your master resume too.'
-              : 'Delete this whole entry for good? It leaves your master resume too.'}
-          </span>
-          {mode === 'confirm-point' && target.entry && (
-            <button type="button" onClick={() => setMode('confirm-entry')}>
-              The whole entry
-            </button>
-          )}
-          <button
-            type="button"
-            className="pe-danger"
-            onClick={() =>
-              void (mode === 'confirm-point' ? removePoint(true) : removeEntry(true))
-            }
-          >
-            Delete for good
-          </button>
-          <button type="button" onClick={() => setMode('tools')}>
-            Cancel
-          </button>
-        </div>
-      )}
     </div>
   )
 }

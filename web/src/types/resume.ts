@@ -73,6 +73,8 @@ export type ResumeItem = {
   [key: string]: unknown
 }
 
+export type SkillGroup = { id: string; name: string; skills: string[] }
+
 export type ResumeSection = {
   title: string
   items: ResumeItem[]
@@ -105,6 +107,8 @@ export type ResumePayload = {
       links: Array<{ label: string; url: string }>
     }
     skills: string[]
+    /** Optional groups ("Languages: …"); `skills` is then the groups flattened. */
+    skillGroups?: SkillGroup[]
     sections: Record<string, ResumeSection>
   }
   resume: {
@@ -114,6 +118,12 @@ export type ResumePayload = {
     design?: Record<string, unknown>
     includedIds: Record<string, string[]>
     sectionOrder: string[]
+    /** Whole page order incl. "summary" and "skills"; missing = the template's order. */
+    blockOrder?: string[]
+    /** Blocks hidden on this resume (content stays saved). */
+    hiddenBlocks?: string[]
+    /** Headings the person typed; they win over the template's names. */
+    blockTitles?: Record<string, string>
   }
   facts?: CareerFact[]
   claims?: DerivedClaim[]

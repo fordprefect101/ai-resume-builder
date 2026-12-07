@@ -27,9 +27,16 @@ function coalesceKey(edit: PageEdit, fallback: number): string {
     case 'set_summary':
       return 'summary'
     case 'set_skills':
+    case 'set_skill_groups':
       return 'skills'
     case 'set_section_title':
       return `title:${edit.section}`
+    case 'set_block_title':
+      return `title:${edit.block}`
+    case 'set_basics':
+      return edit.links ? 'basics:links' : 'basics:fields'
+    case 'set_project_field':
+      return `project:${edit.itemId}/${edit.projectId}/${edit.field}`
     default:
       return `once:${fallback}`
   }
