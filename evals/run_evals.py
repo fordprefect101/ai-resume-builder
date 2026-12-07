@@ -4859,6 +4859,125 @@ def test_page_edit_entries() -> bool:
     return _report("page edits: entries", problems)
 
 
+def test_page_layout_edits() -> bool:
+    """Everything editable: block order/hide/titles, skill groups, contact, lists, sections, duplicates."""
+    from page_edits import EditError, apply_edits
+    from resume_ops import set_skills_edit, reorder_sections
+
+    problems = []
+    old = load_fixture("sample_career.json")
+    fresh = normalize_payload(old)
+    for key in ("blockOrder", "hiddenBlocks", "blockTitles"):
+        if key in fresh["resume"]:
+            problems.append(f"an older record gained {key} on load")
+    if "skillGroups" in fresh["inventory"]:
+        problems.append("an older record gained skillGroups on load")
+
+    sections = list(fresh["resume"]["sectionOrder"])
+    order = ["skills", sections[1], "summary", sections[0]] + sections[2:]
+    p, _ = apply_edits(old, [{"type": "set_block_order", "order": order}])
+    p = normalize_payload(p)
+    if p["resume"]["blockOrder"][:4] != order[:4]:
+        problems.append(f"block order not kept: {p['resume']['blockOrder'][:4]}")
+    if p["resume"]["sectionOrder"][:2] != [sections[1], sections[0]]:
+        problems.append(f"sectionOrder not synced: {p['resume']['sectionOrder'][:2]}")
+    # A tool reorders real sections: blockOrder follows, summary/skills keep their slots.
+    p = normalize_payload(reorder_sections(p, sections))
+    if p["resume"]["blockOrder"][:4] != ["skills", sections[0], "summary", sections[1]]:
+        problems.append(f"blockOrder did not follow a tool reorder: {p['resume']['blockOrder'][:4]}")
+
+    p, _ = apply_edits(p, [{"type": "set_block_hidden", "block": "summary", "hidden": True},
+                           {"type": "set_block_title", "block": "skills", "title": "  Toolbox "},
+                           {"type": "set_block_title", "block": "projects", "title": "Things I built"}])
+    p = normalize_payload(p)
+    if p["resume"].get("hiddenBlocks") != ["summary"]:
+        problems.append(f"hidden blocks: {p['resume'].get('hiddenBlocks')}")
+    if p["resume"].get("blockTitles") != {"skills": "Toolbox", "projects": "Things I built"}:
+        problems.append(f"block titles: {p['resume'].get('blockTitles')}")
+    p, _ = apply_edits(p, [{"type": "set_block_hidden", "block": "summary", "hidden": False},
+                           {"type": "set_block_title", "block": "skills", "title": ""}])
+    if p["resume"]["hiddenBlocks"] or "skills" in p["resume"]["blockTitles"]:
+        problems.append("unhide or title reset did not work")
+
+    p, _ = apply_edits(p, [{"type": "set_skill_groups", "groups": [
+        {"name": "Languages", "skills": ["Python", "TypeScript", "python"]},
+        {"name": "Tools", "skills": ["Docker", "Python"]}]}])
+    p = normalize_payload(p)
+    groups = p["inventory"].get("skillGroups") or []
+    if [g["name"] for g in groups] != ["Languages", "Tools"] or groups[1]["skills"] != ["Docker"]:
+        problems.append(f"skill groups not cleaned: {groups}")
+    if p["inventory"]["skills"] != ["Python", "TypeScript", "Docker"]:
+        problems.append(f"flat skills not the groups flattened: {p['inventory']['skills']}")
+    # An AI tool edits the flat list: removed skills leave groups, new ones join the last group.
+    p = normalize_payload(set_skills_edit(p, ["Python", "Docker", "Redis"]))
+    groups = p["inventory"]["skillGroups"]
+    if groups[0]["skills"] != ["Python"] or groups[1]["skills"] != ["Docker", "Redis"]:
+        problems.append(f"groups after a flat edit: {groups}")
+    p, _ = apply_edits(p, [{"type": "set_skill_groups", "groups": [{"name": "", "skills": ["Go", "Rust"]}]}])
+    if "skillGroups" in p["inventory"] or p["inventory"]["skills"] != ["Go", "Rust"]:
+        problems.append("one unnamed group should be a plain list")
+
+    p, _ = apply_edits(p, [{"type": "set_basics", "fields": {"phone": " +91 99999 00000 "},
+                            "links": [{"label": "GitHub", "url": "github.com/someone"}]}])
+    basics = p["inventory"]["basics"]
+    if basics["phone"] != "+91 99999 00000" or basics["links"] != [{"label": "GitHub", "url": "https://github.com/someone"}]:
+        problems.append(f"contact edit: {basics['phone']} {basics['links']}")
+    if not p["intake"].get("basicsVerified"):
+        problems.append("editing contact details on the page unlocked the resume")
+    for bad in ({"fullName": ""}, {"email": "not-an-email"}, {"password": "x"}):
+        try:
+            apply_edits(p, [{"type": "set_basics", "fields": bad}])
+            problems.append(f"bad contact edit accepted: {bad}")
+        except (EditError, ValueError):
+            pass
+
+    p, made = apply_edits(p, [{"type": "add_item", "section": "projects", "fields": {"name": "AudioTour"}}])
+    proj = made[0]["itemId"]
+    p, _ = apply_edits(p, [{"type": "set_list", "section": "projects", "itemId": proj, "field": "technologies",
+                            "values": ["React", " react ", "FastAPI"]},
+                           {"type": "set_field", "section": "projects", "itemId": proj, "field": "endDate", "value": "Present"}])
+    item = next(i for i in p["inventory"]["sections"]["projects"]["items"] if i["id"] == proj)
+    if item.get("technologies") != ["React", "FastAPI"] or item.get("endDate") != "Present":
+        problems.append(f"project list/date edit: {item.get('technologies')} {item.get('endDate')}")
+
+    p, created = apply_edits(p, [{"type": "add_section", "title": "Talks"}])
+    key = created[0]["section"]
+    p, made = apply_edits(p, [{"type": "add_item", "section": key, "fields": {"title": "PyCon talk"}}])
+    if key not in p["resume"]["sectionOrder"] or made[0]["itemId"] not in p["resume"]["includedIds"][key]:
+        problems.append("custom section or its entry not on the resume")
+    try:
+        apply_edits(p, [{"type": "add_section", "title": "talks"}])
+        problems.append("duplicate section name accepted")
+    except EditError:
+        pass
+    p, _ = apply_edits(p, [{"type": "delete_section", "section": key}])
+    if key in p["inventory"]["sections"] or key in p["resume"]["sectionOrder"]:
+        problems.append("custom section not deleted")
+    try:
+        apply_edits(p, [{"type": "delete_section", "section": "projects"}])
+        problems.append("built-in section deleted")
+    except EditError:
+        pass
+
+    p, made = apply_edits(p, [{"type": "duplicate_item", "section": "experience", "itemId": "exp_chaishots"}])
+    copy_id = made[0]["itemId"]
+    ids = [i["id"] for i in p["inventory"]["sections"]["experience"]["items"]]
+    if ids[ids.index("exp_chaishots") + 1] != copy_id:
+        problems.append("copy not placed right below the original")
+    src = [c["content"] for c in p["claims"] if c.get("itemId") == "exp_chaishots" and not c.get("projectId")]
+    dup = [c["content"] for c in p["claims"] if c.get("itemId") == copy_id]
+    if not dup or dup != src:
+        problems.append("copy did not get the bullets")
+    for bad in ([{"type": "set_block_order", "order": ["nope"]}], [{"type": "set_block_hidden", "block": "nope"}],
+                [{"type": "set_list", "section": "projects", "itemId": proj, "field": "bullets", "values": []}]):
+        try:
+            apply_edits(p, bad)
+            problems.append(f"bad edit accepted: {bad}")
+        except (EditError, ValueError, KeyError):
+            pass
+    return _report("page edits: layout, skills, contact, sections", problems)
+
+
 def test_marks_and_design() -> bool:
     """Formatting marks are cleaned; design values are clamped; old records unchanged."""
     from design import normalize_design
@@ -4903,7 +5022,7 @@ def test_page_edit_route_and_redo() -> bool:
         conn = _FakeConnection(payload, version=3)
         main.psycopg.connect = lambda *a, **k: conn
         try:
-            main.page_edits_route("sess_1", main.PageEditsBody(baseVersion=2, edits=[{"type": "set_summary", "text": "x"}]), request=None)
+            main.page_edits_route("sess_1", main.PageEditsBody(baseVersion=2, edits=[{"type": "set_summary", "text": "x"}]), request=None, background_tasks=BackgroundTasks())
             problems.append("stale version was accepted")
         except HTTPException as err:
             if err.status_code != 409:
@@ -4913,7 +5032,7 @@ def test_page_edit_route_and_redo() -> bool:
 
         conn = _FakeConnection(payload, version=3)
         main.psycopg.connect = lambda *a, **k: conn
-        out = main.page_edits_route("sess_1", main.PageEditsBody(baseVersion=3, edits=[{"type": "set_summary", "text": "Hello"}]), request=None)
+        out = main.page_edits_route("sess_1", main.PageEditsBody(baseVersion=3, edits=[{"type": "set_summary", "text": "Hello"}]), request=None, background_tasks=BackgroundTasks())
         if out["payload"]["resume"]["summary"] != "Hello" or out["version"] != 4:
             problems.append("edit not saved")
         if len(conn.cursor_obj.ran("INSERT INTO resume_undo")) != 1:
@@ -4921,7 +5040,7 @@ def test_page_edit_route_and_redo() -> bool:
         if not conn.cursor_obj.ran("DELETE FROM resume_redo WHERE session_id"):
             problems.append("a new change did not clear redo")
         try:
-            main.page_edits_route("sess_1", main.PageEditsBody(baseVersion=3, edits=[{"type": "nope"}]), request=None)
+            main.page_edits_route("sess_1", main.PageEditsBody(baseVersion=3, edits=[{"type": "nope"}]), request=None, background_tasks=BackgroundTasks())
             problems.append("unknown edit accepted")
         except HTTPException as err:
             if err.status_code != 400:
@@ -5107,6 +5226,7 @@ def main() -> int:
         test_timing_log,
         test_page_edit_points,
         test_page_edit_entries,
+        test_page_layout_edits,
         test_marks_and_design,
         test_page_edit_route_and_redo,
     ]

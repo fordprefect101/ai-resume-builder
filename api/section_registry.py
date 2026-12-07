@@ -47,6 +47,8 @@ SECTION_REGISTRY: dict[str, dict] = {
             "technologies",
             "bullets",
             "url",
+            "startDate",
+            "endDate",
             "categories",
             "skills",
             "status",

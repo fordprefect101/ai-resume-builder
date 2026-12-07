@@ -39,6 +39,7 @@ confirmation still applies during voice intake.
 | `basics` | object | yes |
 | `skills` | string[] | yes (`[]` OK) |
 | `sections` | object | yes | Map of section key → `{ title, items }` |
+| `skillGroups` | `{id, name, skills[]}[]` | no | Skills grouped by the person ("Languages: …"). When present, `skills` is the groups flattened; a skill added by a tool joins the first unnamed group, or the last one. One unnamed group is stored as a plain list (no `skillGroups`) |
 
 `basics` and flat `skills` are **not** list sections for soft-exclude tools. Basics are **manual-only** (never AI-edited) and must be user-verified.
 
@@ -253,6 +254,9 @@ Point fields:
 | `includedIds` | object | yes | Map `sectionKey` → `string[]` of item ids (kept in inventory item order after `reorder_items`) |
 | `sectionOrder` | string[] | yes | Order of section keys on this resume (`reorder_sections`) |
 | `summaryMarks` | bool | no | `true` = `summary` carries formatting marks |
+| `blockOrder` | string[] | no | The whole page order: section keys plus `summary` and `skills`. Set only after the person moves something; missing = the template's order. `sectionOrder` stays the real sections in the same order (a tool that reorders sections refills blockOrder's section slots). Code: `api/resume_layout.py` |
+| `hiddenBlocks` | string[] | no | Blocks hidden on this resume (`summary`, `skills` or a section key). Content stays saved |
+| `blockTitles` | object | no | Headings the person typed, by block key. They win over the template's names; empty text = back to the default |
 | `design` | object | no | Design tab settings, cleaned by `api/design.py`: `layout` (classic, clean, compact), `font` (helvetica, geist, georgia), `fontSize` 9-12 pt, `lineHeight` 1.1-1.6, `sectionGap` 2-20 px, `margin` 24-80 px, `paper` (a4, letter), `headerAlign` (center, left), `accent` (#rrggbb). Missing values = the layout's default; older records have no `design` |
 
 **Formatting marks** (`api/formatting.py`): `**bold**`, `*italic*`, `++underline++`, `[label](https://link)`. Only http(s) and mailto links are kept. A literal `\`, `*`, `+`, `[` or `]` is escaped with a backslash. Use `plain_text()` before sending text to AI or matching it.
@@ -301,7 +305,7 @@ Do not write the table from anywhere else; the `single_save_door` eval fails if 
 
 ### Page edits
 
-`POST /resume/{id}/edits` with `{baseVersion, edits[]}` runs a batch of direct edits (`api/page_edits.py`) and saves once: one undo step, one history entry, no AI. A `baseVersion` that is not the stored version gets 409 `version_conflict` (another tab saved first). Edit types: `set_field`, `set_points`, `remove_point`, `restore_point`, `delete_point`, `set_summary`, `add_item`, `remove_item`, `restore_item`, `delete_item`, `reorder_items`, `reorder_sections`, `set_section_title`, `set_skills`, `set_design`.
+`POST /resume/{id}/edits` with `{baseVersion, edits[]}` runs a batch of direct edits (`api/page_edits.py`) and saves once: one undo step, one history entry, no AI. A `baseVersion` that is not the stored version gets 409 `version_conflict` (another tab saved first). Edit types: `set_field`, `set_points`, `remove_point`, `restore_point`, `delete_point`, `set_summary`, `add_item`, `remove_item`, `restore_item`, `delete_item`, `reorder_items`, `reorder_sections`, `set_section_title`, `set_skills`, `set_design`, `set_block_order`, `set_block_hidden`, `set_block_title`, `set_skill_groups`, `set_basics` (name, contact, links; the resume stays confirmed and the contact lookups run again), `set_list` (a project's `technologies`), `set_project_field` (a job project's `name` or `technologies`), `add_section` (a named custom section; returns its key in `created`), `delete_section` (custom sections only), `duplicate_item` (a copy right below, with its shown bullets). Moving a bullet, within an entry or to another one, is a batch of `set_points` edits (one undo step).
 
 `POST /resume/{id}/tools/redo` brings back what the last undo took away. Any other change clears the redo chain.
 

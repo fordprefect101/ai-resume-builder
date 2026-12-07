@@ -9,6 +9,7 @@ from section_registry import (
     empty_sections_bag,
 )
 from design import normalize_design
+from resume_layout import normalize_layout
 from claims import (
     clean_point_texts,
     is_point,
@@ -32,7 +33,7 @@ def normalize_payload(payload: dict) -> dict:
         out = _ensure_intake_flags(payload)
     else:
         out = _ensure_intake_flags(_v2_to_v4(payload))
-    return _clean_design(_to_v5(ensure_facts(_ensure_builtin_sections(out))))
+    return normalize_layout(_clean_design(_to_v5(ensure_facts(_ensure_builtin_sections(out)))))
 
 
 def _clean_design(payload: dict) -> dict:

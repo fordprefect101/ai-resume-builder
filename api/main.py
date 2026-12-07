@@ -1592,7 +1592,9 @@ def tool_redo(session_id: str, request: Request):
 
 
 @app.post("/resume/{session_id}/edits")
-def page_edits_route(session_id: str, body: PageEditsBody, request: Request):
+def page_edits_route(
+    session_id: str, body: PageEditsBody, request: Request, background_tasks: BackgroundTasks
+):
     """
     Direct edits typed on the page. One batch is one save: one undo step and
     one history entry. No AI runs here.
@@ -1625,6 +1627,9 @@ def page_edits_route(session_id: str, body: PageEditsBody, request: Request):
             )
         conn.commit()
 
+    if any(isinstance(e, dict) and e.get("type") == "set_basics" for e in body.edits):
+        # Same as the contact form: look the new details up in the background.
+        background_tasks.add_task(_run_contact_lookups, session_id, False)
     return {
         "sessionId": saved[0],
         "payload": saved[1],

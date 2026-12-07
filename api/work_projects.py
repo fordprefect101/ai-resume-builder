@@ -137,6 +137,15 @@ def rename_project(payload: dict, section: str, item_id: str, project_id: str, n
     return _write_back(payload, section, inventory, sections, bag, job, projects)
 
 
+def set_project_technologies(payload: dict, section: str, item_id: str, project_id: str, technologies) -> dict:
+    inventory, sections, bag, job = _locate(payload, section, item_id)
+    projects = [p for p in (job.get("projects") or []) if isinstance(p, dict)]
+    _find_project(projects, project_id)
+    cleaned = _clean_technologies(technologies)
+    projects = [{**p, "technologies": cleaned} if p.get("id") == project_id else p for p in projects]
+    return _write_back(payload, section, inventory, sections, bag, job, projects)
+
+
 def archive_project(payload: dict, section: str, item_id: str, project_id: str) -> dict:
     """Hide a project. Its points are kept, not deleted."""
     inventory, sections, bag, job = _locate(payload, section, item_id)
