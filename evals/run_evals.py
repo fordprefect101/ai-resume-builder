@@ -4978,6 +4978,42 @@ def test_page_layout_edits() -> bool:
     return _report("page edits: layout, skills, contact, sections", problems)
 
 
+def test_import_tidy_and_status() -> bool:
+    """PDF import: no space before punctuation; "Ongoing" after the tools is a status, not a tool."""
+    from pdf_import import normalize_imported_payload, tidy_text
+    from pdf_layout import status_tail
+
+    problems = []
+    cases = {
+        "feed API under 200 ms , and visits went up": "feed API under 200 ms, and visits went up",
+        "cutting curation effort by 40% .": "cutting curation effort by 40%.",
+        "merging results by rank ( RRF )": "merging results by rank (RRF)",
+        "Maya rendered an episode in 6 min , Fish in 54": "Maya rendered an episode in 6 min, Fish in 54",
+        "C#/.NET 4.5 and Node.js": "C#/.NET 4.5 and Node.js",
+    }
+    for raw, want in cases.items():
+        if tidy_text(raw) != want:
+            problems.append(f"tidy {raw!r} -> {tidy_text(raw)!r}")
+    for raw, want in {
+        "Gemini 2.5 Pro · React Native · Google OR-Tools Ongoing": ("Gemini 2.5 Pro · React Native · Google OR-Tools", "Ongoing"),
+        "React · Go · in progress": ("React · Go", "In progress"),
+        "Python, FastAPI": ("Python, FastAPI", ""),
+        "Present Tense Labs app": ("Present Tense Labs app", ""),
+    }.items():
+        if status_tail(raw) != want:
+            problems.append(f"status {raw!r} -> {status_tail(raw)!r}")
+    payload = normalize_imported_payload({
+        "summary": "AI engineer ( LLM apps ) .",
+        "projects": [{"name": "X", "bullets": ["Cut cost by 40% ."], "url": "https://a.b/c , d"}],
+    })
+    item = payload["inventory"]["sections"]["projects"]["items"][0]
+    if payload["resume"]["summary"] != "AI engineer (LLM apps).":
+        problems.append(f"summary not tidied: {payload['resume']['summary']!r}")
+    if item["bullets"] != ["Cut cost by 40%."] or item["url"] != "https://a.b/c , d":
+        problems.append(f"item tidy wrong: {item['bullets']} {item['url']!r}")
+    return _report("import tidy and project status", problems)
+
+
 def test_marks_and_design() -> bool:
     """Formatting marks are cleaned; design values are clamped; old records unchanged."""
     from design import normalize_design
@@ -5227,6 +5263,7 @@ def main() -> int:
         test_page_edit_points,
         test_page_edit_entries,
         test_page_layout_edits,
+        test_import_tidy_and_status,
         test_marks_and_design,
         test_page_edit_route_and_redo,
     ]

@@ -109,6 +109,29 @@ _ID_RULES = {
 _ID_RULES["education"] = ("edu", ("institution", "degree"))  # keeps ids made before
 
 
+_SPACE_BEFORE = re.compile(r"[ \t]+([,.;:!?%)\]}])")
+_SPACE_AFTER_OPEN = re.compile(r"([(\[{])[ \t]+")
+
+
+def tidy_text(text: str) -> str:
+    """
+    Undo gaps the PDF reader adds where bold or a link ends: "200 ms , and" →
+    "200 ms, and", "by 40% ." → "by 40%.", "( RRF )" → "(RRF)".
+    """
+    text = re.sub(r"[ \t]{2,}", " ", text)
+    return _SPACE_AFTER_OPEN.sub(r"\1", _SPACE_BEFORE.sub(r"\1", text)).strip()
+
+
+def _tidy(value):
+    if isinstance(value, str):
+        return tidy_text(value)
+    if isinstance(value, list):
+        return [_tidy(v) for v in value]
+    if isinstance(value, dict):
+        return {k: (v if k in ("id", "url") else _tidy(v)) for k, v in value.items()}
+    return value
+
+
 def normalize_imported_payload(data: dict) -> dict:
     inventory_in = data.get("inventory") if isinstance(data.get("inventory"), dict) else data
     if not isinstance(inventory_in, dict):
@@ -130,7 +153,7 @@ def normalize_imported_payload(data: dict) -> dict:
         return items if isinstance(items, list) else []
 
     item_map = {
-        section: _ensure_item_ids(section_items(section), *_ID_RULES[section])
+        section: _ensure_item_ids(_tidy(section_items(section)), *_ID_RULES[section])
         for section in BUILTIN_SECTION_ORDER
     }
 
@@ -164,7 +187,7 @@ def normalize_imported_payload(data: dict) -> dict:
     }
 
     resume_in = data.get("resume") if isinstance(data.get("resume"), dict) else {}
-    summary = resume_in.get("summary") or data.get("summary") or ""
+    summary = _tidy(resume_in.get("summary") or data.get("summary") or "")
     requested_order = resume_in.get("sectionOrder")
     if not isinstance(requested_order, list):
         requested_order = []

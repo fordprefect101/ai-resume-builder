@@ -387,12 +387,30 @@ def _experience_item(entry: dict) -> dict:
     }
 
 
+_STATUS_TAIL = re.compile(r"(?:^|\s|[·|,])\s*(ongoing|in progress|present|current)\s*$", re.IGNORECASE)
+
+
+def status_tail(text: str) -> tuple[str, str]:
+    """
+    "React · Go · Ongoing" → ("React · Go", "Ongoing"): a project's status written at
+    the end of its tools line is its end date, not a technology.
+    """
+    match = _STATUS_TAIL.search(text)
+    if not match:
+        return text, ""
+    word = match.group(1)
+    return text[: match.start()].rstrip(" ·|,"), word[0].upper() + word[1:].lower()
+
+
 def _project_item(entry: dict) -> dict:
     lead, rest, start, end = _split_entry_line(entry["row"])
     links = [u for u in entry["row"].links if not u.lower().startswith("mailto:")]
     subtitles = list(entry["subtitles"])
     if not rest and subtitles and _looks_like_list(subtitles[0]):
         rest = subtitles.pop(0)  # tools on their own line under the name
+    rest, status = status_tail(rest)
+    if status and not end:
+        end = status
     return {
         "name": lead,
         "technologies": _technologies(rest),
