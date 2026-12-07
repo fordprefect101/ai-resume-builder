@@ -228,7 +228,9 @@
   font-style: normal;
   pointer-events: none;
 }
-.pe-page .pe-points li > .pe-editable { display: inline-block; width: 100%; }
+/* Block, not inline-block: the bullet dot lines up with the first line of an
+   in-flow block, but with the LAST line of an inline-block (wrapped points broke). */
+.pe-page .pe-points li > .pe-editable { display: block; }
 
 /* Empty fields and the add-bullet line show only on the entry you point at. */
 .pe-page .pe-item:not(:hover):not(:focus-within) .pe-editable.is-empty[data-kind="field"]:not(:focus),
