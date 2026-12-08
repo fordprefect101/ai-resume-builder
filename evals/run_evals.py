@@ -5291,6 +5291,180 @@ def test_page_edit_route_and_redo() -> bool:
     return _report("edits route and redo", problems)
 
 
+def test_several_resumes() -> bool:
+    """One profile, several resumes: switching is lossless, the sharing rules hold,
+    old tailored copies move over, and opening a resume is not an Undo step."""
+    import copy as _copy
+
+    import main
+    import resumes
+    from page_edits import apply_edits
+
+    problems = []
+    sec, iid = "experience", "exp_chaishots"
+
+    def save(prev, edits):
+        new, _ = apply_edits(prev, edits)
+        return normalize_payload(resumes.follow_edit(prev, normalize_payload(new)))
+
+    def bullets(p):
+        return next(i for i in p["inventory"]["sections"][sec]["items"] if i["id"] == iid)["bullets"]
+
+    base = normalize_payload(load_fixture("sample_career.json"))
+    if base.get("mainResumeId") != "main" or base.get("activeResumeId") != "main" or base.get("resumes") != {}:
+        problems.append("old record did not get the resume fields")
+    if normalize_payload(base) != base:
+        problems.append("normalizing twice changes the record")
+    main_bullets = bullets(base)
+    first = points_for_item(base, sec, iid)[0]
+
+    # A copy, opened; then back to Main: nothing about Main changes.
+    p, rid = resumes.create(base, "Google SDE-1")
+    p = normalize_payload(p)
+    if p["activeResumeId"] != rid or p["resume"].get("name") != "Google SDE-1":
+        problems.append("new resume was not opened")
+    back = normalize_payload(resumes.switch(p, "main"))
+    strip = lambda x: {k: v for k, v in x.items() if k not in ("resumes",)}
+    if strip(back) != strip(base):
+        problems.append("opening a copy and coming back changed Main")
+    p = normalize_payload(resumes.switch(back, rid))
+
+    # Rewording on the copy: its own; Main keeps the shared wording; the original
+    # wording stays on the copy as a spare that can be put back.
+    texts = ["Reworded for Google"] + bullets(p)[1:]
+    p = save(p, [{"type": "set_points", "section": sec, "itemId": iid, "texts": texts}])
+    if bullets(p)[0] != "Reworded for Google":
+        problems.append("rewording not shown on the copy")
+    spare = [c for c in points_for_item(p, sec, iid) if c["id"] == first["id"]]
+    if not spare or spare[0].get("onResume") is not False:
+        problems.append("the shared wording is not kept as a spare on the copy")
+    m = normalize_payload(resumes.switch(p, "main"))
+    if bullets(m) != main_bullets:
+        problems.append(f"rewording on the copy changed Main: {bullets(m)[:1]}")
+
+    # Rewording on Main: a copy still showing the shared wording follows it; the copy
+    # with its own wording keeps its own.
+    m, rid2 = resumes.create(m, "Plain copy", open_it=False)
+    m = save(m, [{"type": "set_points", "section": sec, "itemId": iid,
+                  "texts": ["Main reworded"] + main_bullets[1:]}])
+    plain = normalize_payload(resumes.switch(m, rid2))
+    if bullets(plain)[:1] != ["Main reworded"]:
+        problems.append(f"copy did not follow Main's wording: {bullets(plain)}")
+    c2 = normalize_payload(resumes.switch(m, rid))
+    if bullets(c2)[:1] != ["Reworded for Google"]:
+        problems.append(f"copy with its own wording lost it: {bullets(c2)}")
+
+    # Details are shared: a date fixed on the copy is fixed on Main.
+    c2 = save(c2, [{"type": "set_field", "section": sec, "itemId": iid, "field": "startDate", "value": "2024-01"}])
+    m2 = normalize_payload(resumes.switch(c2, "main"))
+    item = next(i for i in m2["inventory"]["sections"][sec]["items"] if i["id"] == iid)
+    if item.get("startDate") != "2024-01":
+        problems.append("a detail fixed on the copy did not reach Main")
+
+    # Added on the copy: in the profile, shown only on the copy.
+    c3 = normalize_payload(resumes.switch(m2, rid))
+    c3 = save(c3, [{"type": "set_points", "section": sec, "itemId": iid, "texts": bullets(c3) + ["Brand new point"]}])
+    m3 = normalize_payload(resumes.switch(c3, "main"))
+    added = [c for c in points_for_item(m3, sec, iid) if c["content"] == "Brand new point"]
+    if "Brand new point" in bullets(m3) or not added:
+        problems.append("a point added on the copy is not a hidden spare on Main")
+
+    # Deleting on the copy only takes it off the copy.
+    c4 = normalize_payload(resumes.switch(m3, rid))
+    shared_on = next(c for c in points_for_item(c4, sec, iid) if c["content"] == "Main reworded")
+    c4 = save(c4, [{"type": "delete_point", "pointId": shared_on["id"]}])
+    c4 = save(c4, [{"type": "delete_item", "section": sec, "itemId": iid}])
+    m4 = normalize_payload(resumes.switch(c4, "main"))
+    if "Main reworded" not in bullets(m4):
+        problems.append("deleting on the copy deleted from Main")
+    if iid not in m4["resume"]["includedIds"].get(sec, []):
+        problems.append("deleting an entry on the copy took it off Main")
+
+    # Management rules.
+    try:
+        resumes.delete(m4, "main")
+        problems.append("Main could be deleted")
+    except resumes.ResumeError:
+        pass
+    d = resumes.delete(resumes.switch(m4, rid), rid)
+    if d["activeResumeId"] != "main" or rid in d["resumes"]:
+        problems.append("deleting the open copy did not go back to Main")
+    s_main = resumes.set_main(m4, rid)
+    if s_main["mainResumeId"] != rid:
+        problems.append("set as main did not stick")
+    if resumes.rename(m4, rid, "  Amazon  ")["resumes"][rid]["resume"]["name"] != "Amazon":
+        problems.append("rename of a closed resume failed")
+    many = m4
+    try:
+        for n in range(resumes.MAX_RESUMES + 1):
+            many, _ = resumes.create(many, f"r{n}", open_it=False)
+        problems.append("no limit on the number of resumes")
+    except resumes.ResumeError:
+        pass
+    names = [r["name"] for r in resumes.listing(m4)]
+    if len(names) != 3 or not resumes.listing(m4)[0]["isMain"]:
+        problems.append(f"listing wrong: {names}")
+
+    # Old tailored copies (variants) become resumes; other sections stay shown.
+    old = _copy.deepcopy(load_fixture("sample_career.json"))
+    old["variants"] = {"variant_ab": {"id": "variant_ab", "name": "Data role", "summary": "For data",
+                                      "includedIds": {"experience": [iid]}, "sectionOrder": ["experience"]}}
+    moved = normalize_payload(old)
+    away = moved["resumes"].get("variant_ab")
+    if moved.get("variants") or not away or away["resume"].get("name") != "Data role":
+        problems.append("old tailored copy did not become a resume")
+    elif away["resume"]["includedIds"].get("education") != moved["resume"]["includedIds"].get("education"):
+        problems.append("old tailored copy lost the sections tailoring did not pick")
+    if strip(moved) != strip(base) | {"variants": {}} and strip(moved)["resume"] != base["resume"]:
+        problems.append("moving old tailored copies changed Main")
+
+    # Route: opening is not an Undo step; making one is.
+    saved_connect, saved_user = main.psycopg.connect, main.get_current_user
+    try:
+        main.get_current_user = lambda request: None
+        conn = _FakeConnection(m4, version=3)
+        main.psycopg.connect = lambda *a, **k: conn
+        out = main.manage_resumes("sess_1", main.ResumesBody(action="open", resumeId=rid), request=None)
+        if out["payload"]["activeResumeId"] != rid:
+            problems.append("open route did not open")
+        if conn.cursor_obj.ran("INSERT INTO resume_undo"):
+            problems.append("opening a resume became an Undo step")
+        conn = _FakeConnection(m4, version=3)
+        main.psycopg.connect = lambda *a, **k: conn
+        main.manage_resumes("sess_1", main.ResumesBody(action="new", name="Infosys"), request=None)
+        if len(conn.cursor_obj.ran("INSERT INTO resume_undo")) != 1:
+            problems.append("making a resume is not one Undo step")
+        try:
+            main.manage_resumes("sess_1", main.ResumesBody(action="delete", resumeId="main"), request=None)
+            problems.append("route deleted Main")
+        except main.HTTPException as err:
+            if err.status_code != 400:
+                problems.append(f"deleting Main gave {err.status_code}")
+        # Tailoring to a job makes a resume of its own and opens it; Main is untouched.
+        def fake_variant(p, jd, name=None):
+            return {**p, "variants": {"variant_t1": {"id": "variant_t1", "name": name or "Job-specific resume",
+                                                     "summary": "For this job", "includedIds": {"experience": [iid]},
+                                                     "sectionOrder": ["experience"], "jdAnalysis": {"title": "SDE"}}}}
+        saved_jd = (main.analyze_job_description, main.create_job_variant, main.require_basics_verified)
+        main.analyze_job_description = lambda p, jd: {"assessments": []}
+        main.create_job_variant = fake_variant
+        main.require_basics_verified = lambda p: None
+        conn = _FakeConnection(base, version=3)
+        main.psycopg.connect = lambda *a, **k: conn
+        try:
+            out = main.analyze_jd("sess_1", main.AnalyzeJdBody(jobDescription="Backend role", createVariant=True, variantName="Acme SDE"), request=None)
+        finally:
+            main.analyze_job_description, main.create_job_variant, main.require_basics_verified = saved_jd
+        tp = out["payload"]
+        if tp["activeResumeId"] != "variant_t1" or tp["resume"].get("name") != "Acme SDE" or not tp["resume"].get("targetJob"):
+            problems.append("tailoring did not open a new resume for the job")
+        if tp["resumes"].get("main", {}).get("resume") != base["resume"]:
+            problems.append("tailoring changed Main")
+    finally:
+        main.psycopg.connect, main.get_current_user = saved_connect, saved_user
+    return _report("several resumes", problems)
+
+
 def test_google_sign_in() -> bool:
     """Sign in with Google: start, the checks on Google's answer, and the callback."""
     import time as _time
@@ -5465,6 +5639,7 @@ def main() -> int:
         test_improve_point_guard,
         test_marks_and_design,
         test_page_edit_route_and_redo,
+        test_several_resumes,
     ]
     # The scripted databases in the cases above know nothing of the usage table, so the
     # endpoints' counting is switched off here. test_daily_limits checks the counting

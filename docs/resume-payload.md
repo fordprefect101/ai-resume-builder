@@ -26,7 +26,10 @@ Section field rules (required fields, enrich/polish flags) live in `api/section_
 | `resume` | object | yes | Current resume view |
 | `facts` | object[] | yes (`[]` OK) | Atomic statements linked to items. See [Facts](#facts) |
 | `claims` | object[] | yes (`[]` OK) | Points and generated claims. See [Claims and points](#claims-and-points) |
-| `variants` | object | yes (`{}` OK) | Job-specific views. Parked; nothing new should depend on it |
+| `variants` | object | yes (`{}` OK) | Old job-specific views. Always `{}` now: on read they move into `resumes` |
+| `resumes` | object | yes (`{}` OK) | The person's other resumes, by id. See [Several resumes](#several-resumes) |
+| `mainResumeId` | string | yes | The everyday resume (`"main"` on older records) |
+| `activeResumeId` | string | yes | The resume that is open; its choices are `resume`, the template fields and each point's `onResume`/`order` |
 
 `intake.status` is `not_started`, `in_progress`, or `complete`. `basicsVerified`
 must be true before voice, chat, or list-section tools can run. Skills
@@ -261,7 +264,9 @@ Retired templates (europass, software, legal and 11 more) are moved by `normaliz
 
 | Field | Type | Required | Notes |
 |-------|------|----------|-------|
-| `title` | string | yes | e.g. "General Resume" |
+| `title` | string | yes | The headline printed under the name ("General Resume" or empty = none) |
+| `name` | string | no | The resume's name in the resume list; never printed. Missing = "General Resume" |
+| `targetJob` | object | no | Set on a resume made for a job: `analysis` from tailoring |
 | `summary` | string | no | Per-resume blurb |
 | `includedIds` | object | yes | Map `sectionKey` → `string[]` of item ids (kept in inventory item order after `reorder_items`) |
 | `sectionOrder` | string[] | yes | Order of section keys on this resume (`reorder_sections`) |
@@ -274,6 +279,39 @@ Retired templates (europass, software, legal and 11 more) are moved by `normaliz
 **Formatting marks** (`api/formatting.py`): `**bold**`, `*italic*`, `++underline++`, `[label](https://link)`. Only http(s) and mailto links are kept. A literal `\`, `*`, `+`, `[` or `]` is escaped with a backslash. Use `plain_text()` before sending text to AI or matching it.
 
 Example: `includedIds.projects = ["proj_music"]`. Soft hide = remove that id from the list for that section. Preview item order follows `inventory.sections[section].items`.
+
+## Several resumes
+
+One record = one career profile (`inventory`, `facts`, `claims`, basics, skills) and
+several resumes. Code: `api/resumes.py`. The open resume sits where the single resume
+always sat, so every route edits the open one. The others are stored in `resumes`:
+
+| Field | Notes |
+|-------|-------|
+| `resume` | That resume's `resume` object (name, summary, includedIds, order, hidden blocks, headings, design) |
+| `templateId`, `templateChoice`, `templateReason` | Its template fields |
+| `points` | `{pointId: order}`: shared points shown on it, in order (missing = kept as a spare there) |
+| `own` | Points that belong to it only (its rewordings), each with `resumeId` |
+
+While a resume other than Main is open, its own points sit in `claims` with
+`resumeId` set to it. Rules, applied after every edit by `follow_edit` (from the one
+save door):
+
+- Entry details, facts, basics and skills are shared: changed on one resume, changed on all.
+- Rewording a point on Main changes the shared wording; other resumes showing the old
+  wording show the new one.
+- Rewording a point on any other resume makes a point of its own; the shared wording
+  stays (a spare on that resume, shown on the others).
+- A point or entry added on a resume is saved to the profile and shown there only.
+- Deleting a point, entry or section while another resume is open only takes it off
+  that resume. Deleting for good happens on Main.
+- Opening a resume (`POST /resume/{id}/resumes`, action `open`) is not an Undo step;
+  `new`, `rename`, `set_main` and `delete` are. Main cannot be deleted. Up to 20.
+- Tailoring (`analyze-jd`) makes a new resume from the open one's choices plus the
+  job's picks, and opens it.
+
+`check_resumes_move.py` (read-only) checks that every stored record moves without
+losing an entry, point, fact, link or skill and that Main reads the same.
 
 ## Soft vs hard removal
 

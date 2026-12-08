@@ -20,6 +20,7 @@ from claims import (
     section_holds_projects,
 )
 from facts import ensure_facts, with_fact_defaults
+from resumes import ensure_resumes
 
 SCHEMA_VERSION = 5
 
@@ -34,8 +35,10 @@ def normalize_payload(payload: dict) -> dict:
         out = _ensure_intake_flags(payload)
     else:
         out = _ensure_intake_flags(_v2_to_v4(payload))
-    return normalize_layout(
-        _clean_design(normalize_template(_to_v5(ensure_facts(_ensure_builtin_sections(out)))))
+    return ensure_resumes(
+        normalize_layout(
+            _clean_design(normalize_template(_to_v5(ensure_facts(_ensure_builtin_sections(out)))))
+        )
     )
 
 

@@ -306,5 +306,8 @@
   "variants": {},
   "templateId": "uk-cv",
   "templateChoice": "auto",
-  "templateReason": "You are based in the UK or Europe, where a CV with a personal statement is expected."
+  "templateReason": "You are based in the UK or Europe, where a CV with a personal statement is expected.",
+  "resumes": {},
+  "mainResumeId": "main",
+  "activeResumeId": "main"
 }

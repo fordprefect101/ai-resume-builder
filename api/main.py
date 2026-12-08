@@ -78,6 +78,7 @@ from usage_limits import charge, require_voice_access, spend
 from timing import TimingMiddleware, timed
 from undo import clear_redo, pop_redo, pop_undo, push_redo, push_undo
 import page_edits
+import resumes
 import work_projects
 
 DATABASE_URL = os.getenv("DATABASE_URL")
@@ -291,13 +292,20 @@ def _save_payload(
     summary: str,
     undoable: bool = True,
     keep_redo: bool = False,
+    follow: bool = True,
 ) -> tuple:
     """
     The single door for changing a stored resume: normalizes the payload, keeps
     an undo copy, bumps the version, and records a history entry. A normal change
     ends the redo chain; Undo and Redo themselves keep it.
+
+    `follow` applies the several-resumes rules to an edit of the open resume
+    (resumes.follow_edit). Off for whole-record restores (redo, versions, replace).
     """
-    new_payload = project_links.refresh_payload(normalize_payload(new_payload))
+    new_payload = normalize_payload(new_payload)
+    if follow and previous is not None:
+        new_payload = normalize_payload(resumes.follow_edit(previous, new_payload))
+    new_payload = project_links.refresh_payload(new_payload)
     if undoable and previous is not None:
         push_undo(cur, session_id, previous)
     if undoable and not keep_redo:
@@ -430,6 +438,7 @@ def put_resume(session_id: str, body: PutResumeBody, request: Request):
                     payload,
                     operations=[{"type": "REPLACE"}],
                     summary="Record replaced",
+                    follow=False,
                 )
             else:
                 if user:
@@ -730,6 +739,60 @@ def set_template(session_id: str, body: TemplateBody, request: Request):
                 chosen,
                 operations=[{"type": "TOOL", "tool": "set_template", "templateId": body.templateId}],
                 summary="Template chosen automatically" if auto else "Template changed",
+            )
+        conn.commit()
+    return {"sessionId": saved[0], "payload": saved[1], "version": saved[2]}
+
+
+class ResumesBody(BaseModel):
+    action: str
+    resumeId: str | None = None
+    name: str | None = None
+
+
+RESUME_ACTIONS = {
+    "open": "Opened another resume",
+    "new": "New resume",
+    "rename": "Resume renamed",
+    "set_main": "Main resume changed",
+    "delete": "Resume deleted",
+}
+
+
+@app.post("/resume/{session_id}/resumes")
+def manage_resumes(session_id: str, body: ResumesBody, request: Request):
+    """Open, add, rename, set as Main or delete one of the person's resumes. Opening
+    is not an Undo step (it changes no content); the others are."""
+    if body.action not in RESUME_ACTIONS:
+        raise HTTPException(status_code=400, detail="unknown action")
+    with psycopg.connect(DATABASE_URL) as conn:
+        with conn.cursor() as cur:
+            row = load_snapshot(cur, session_id, get_current_user(request))
+            previous = normalize_payload(row[1])
+            rid = body.resumeId or previous["activeResumeId"]
+            try:
+                if body.action == "open":
+                    new_payload = resumes.switch(previous, rid)
+                elif body.action == "new":
+                    new_payload, rid = resumes.create(previous, body.name or "New resume")
+                elif body.action == "rename":
+                    new_payload = resumes.rename(previous, rid, body.name)
+                elif body.action == "set_main":
+                    new_payload = resumes.set_main(previous, rid)
+                else:
+                    new_payload = resumes.delete(previous, rid)
+            except resumes.ResumeError as err:
+                raise HTTPException(status_code=400, detail=str(err)) from err
+            if new_payload == previous:
+                return {"sessionId": session_id, "payload": previous, "version": row[2]}
+            saved = _save_payload(
+                cur,
+                session_id,
+                previous,
+                new_payload,
+                operations=[{"type": "RESUMES", "action": body.action, "resumeId": rid}],
+                summary=RESUME_ACTIONS[body.action],
+                undoable=body.action != "open",
             )
         conn.commit()
     return {"sessionId": saved[0], "payload": saved[1], "version": saved[2]}
@@ -1630,6 +1693,7 @@ def tool_redo(session_id: str, request: Request):
                 operations=[{"type": "REDO"}],
                 summary="Redid last change",
                 keep_redo=True,
+                follow=False,
             )
             if not saved:
                 raise HTTPException(status_code=404, detail="not_found")
@@ -1780,6 +1844,7 @@ def restore_version(session_id: str, version_num: int, request: Request):
                 previous,
                 restored,
                 operations=[{"type": "RESTORE", "version": version_num}],
+                follow=False,
                 summary=f"Restored version {version_num}",
             )
         conn.commit()
@@ -1814,16 +1879,19 @@ def analyze_jd(session_id: str, body: AnalyzeJdBody, request: Request):
                 new_payload = previous
                 variant_id = None
                 if body.createVariant:
-                    new_payload = create_job_variant(
+                    made = create_job_variant(
                         previous,
                         body.jobDescription,
                         name=body.variantName,
                     )
-                    variants = new_payload.get("variants") or {}
                     variant_id = next(
-                        (vid for vid in variants if vid.startswith("variant_")),
+                        (vid for vid in made.get("variants") or {} if vid.startswith("variant_")),
                         None,
                     )
+                    # The tailored copy becomes a resume of its own, and is opened.
+                    new_payload = resumes.ensure_resumes(made)
+                    if variant_id and variant_id in new_payload["resumes"]:
+                        new_payload = resumes.switch(new_payload, variant_id)
                 trace_id = log_trace(
                     cur,
                     session_id,
