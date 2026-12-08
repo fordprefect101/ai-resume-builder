@@ -73,7 +73,18 @@ function LinkForm({
  * Name, contact details and links, typed straight on the page. Empty contact
  * fields and "+ Link" show only while the pointer is over the header.
  */
-export function HeaderEditor({ payload, editing, title }: { payload: ResumePayload; editing: PageEditing; title?: string }) {
+export function HeaderEditor({
+  payload,
+  editing,
+  title,
+  headline,
+}: {
+  payload: ResumePayload
+  editing: PageEditing
+  title?: string
+  /** Shown under the name by looks with a headline header (the latest job title). */
+  headline?: string
+}) {
   const basics = payload.inventory.basics
   const links = basics.links ?? []
   const [open, setOpen] = useState<number | 'new' | null>(null)
@@ -90,8 +101,9 @@ export function HeaderEditor({ payload, editing, title }: { payload: ResumePaylo
           onChange={(v) => v.trim() && editing.setBasic('fullName', v)}
         />
       </h1>
+      {headline && <p className="resume-headline">{headline}</p>}
       {title && <p className="resume-variant-title">{title}</p>}
-      <p className="pe-joined">
+      <p className="pe-joined resume-contact">
         {CONTACT.map(([field, label], index) => (
           <Fragment key={field}>
             {index > 0 && <span className="pe-sep"> · </span>}

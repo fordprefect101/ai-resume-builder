@@ -1,9 +1,8 @@
-import { memo, useState } from 'react'
+import { memo } from 'react'
 import type { ResumePayload } from '../types/resume'
 import { ResumePreview } from '../components/resume/ResumePreview'
-import { LOOKS, type Look } from '../templates/looks'
+import { GALLERY_LOOKS, lookById, type Look } from '../templates/looks'
 
-const FIRST = 8
 /** The tile is 116 px wide; the page is drawn at full size and shrunk to fit. */
 const SCALE = 116 / 794
 
@@ -33,11 +32,16 @@ const Thumb = memo(function Thumb({ payload, look }: { payload: ResumePayload; l
   )
 })
 
-/** Every look, drawn with the person's own resume, so they pick by seeing. */
+/**
+ * The gallery looks, plus the format's own look and the one in use when those are not
+ * among them, each drawn with the person's own resume, so they pick by seeing.
+ */
 export function LookGallery({ payload, current, formatLook, disabled, onPick }: Props) {
-  const [all, setAll] = useState(false)
-  // The current look always shows, even when it is not among the first few.
-  const looks = all ? LOOKS : LOOKS.filter((look, index) => index < FIRST || look.id === current)
+  const extra = [formatLook, current]
+    .filter((id, index, ids) => ids.indexOf(id) === index && !GALLERY_LOOKS.some((look) => look.id === id))
+    .map((id) => lookById(id))
+    .filter((look): look is Look => Boolean(look))
+  const looks = [...extra, ...GALLERY_LOOKS]
   return (
     <div className="pe-looks">
       <div className="pe-look-grid" role="radiogroup" aria-label="Look">
@@ -57,14 +61,10 @@ export function LookGallery({ payload, current, formatLook, disabled, onPick }: 
               {look.name}
               {look.id === formatLook && <small> (format’s own)</small>}
             </span>
+            {look.atsSafe && <span className="pe-look-badge">ATS-safe</span>}
           </button>
         ))}
       </div>
-      {!all && LOOKS.length > looks.length && (
-        <button type="button" className="pe-link-button" onClick={() => setAll(true)}>
-          Show all {LOOKS.length} looks
-        </button>
-      )}
     </div>
   )
 }

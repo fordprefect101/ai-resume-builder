@@ -17,7 +17,7 @@ from templates import KNOBS, LOOK_IDS
 LAYOUTS = ("classic", "clean", "compact")
 FONTS = tuple(KNOBS["font"])
 PAPERS = ("a4", "letter")
-ALIGNS = tuple(KNOBS["headerAlign"])
+ALIGNS = ("center", "left")  # the person's own "name and contact" alignment
 _RANGES = {
     "fontSize": (9.0, 12.0),  # points
     "lineHeight": (1.1, 1.6),
@@ -28,6 +28,7 @@ _CHOICES = {
     "layout": LAYOUTS,
     "paper": PAPERS,
     "look": LOOK_IDS,
+    "headerAlign": ALIGNS,
     **{key: tuple(values) for key, values in KNOBS.items()},
 }
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")

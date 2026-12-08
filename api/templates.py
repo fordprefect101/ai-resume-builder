@@ -29,6 +29,8 @@ FORMAT_LOOK = {f["id"]: f["look"] for f in DATA["formats"]}
 LOOK_IDS = tuple(look["id"] for look in DATA["looks"])
 KNOBS: dict[str, list[str]] = DATA["knobs"]
 BASE_LOOK: dict = DATA["base"]
+STRUCTURAL_KNOBS: list[str] = DATA["structuralKnobs"]
+GALLERY_LOOK_IDS = tuple(look["id"] for look in DATA["looks"] if look.get("gallery"))
 
 
 def look_knobs(look_id: str) -> dict:

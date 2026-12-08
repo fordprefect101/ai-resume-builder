@@ -1,7 +1,7 @@
 // Renders the sample resume to standalone HTML pages (no browser): every format in its
 // own look (<format>.html) and every look on the General format (look-<id>.html), so
 // each can be printed to PDF, read back, and pictured (look-check.mjs).
-// Run with: npm run check:templates -- <output folder>
+// Run with: npm run check:templates -- <output folder> [a resume payload .json to use instead of the sample]
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
@@ -9,11 +9,12 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 
 const out = process.argv[2] || 'template-check-out'
+const own = process.argv[3]
 mkdirSync(out, { recursive: true })
 const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' })
 
 const item = (fields) => ({ status: 'active', ...fields })
-const sample = {
+const builtIn = {
   schemaVersion: 5,
   intake: { status: 'complete', basicsVerified: true },
   inventory: {
@@ -56,6 +57,8 @@ const sample = {
   personalDetails: { dateOfBirth: '04/09/1997', fatherName: 'Anil Fernandes', nationality: 'Indian' },
   declaration: { include: true, text: 'I hereby declare that the information given above is true to the best of my knowledge and belief.', place: 'Pune' },
 }
+
+const sample = own ? JSON.parse(readFileSync(own, 'utf8')) : builtIn
 
 try {
   const { ResumePreview } = await server.ssrLoadModule('/src/components/resume/ResumePreview.tsx')

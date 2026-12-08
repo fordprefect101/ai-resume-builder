@@ -4,7 +4,7 @@ import { activeProjects, activeVariantView } from '../../types/resume'
 import { templateById } from '../../templates/templates'
 import { blockTitle, isCustomSection, moveInList, pageBlocks } from '../../editor/blocks'
 import { designOf, pageKnobs, paperStyle, printPageCss } from '../../editor/design'
-import { SIDEBAR_SECTIONS } from '../../templates/looks'
+import { DEFAULT_SIDEBAR, lookOf } from '../../templates/looks'
 import { ChipList } from '../../editor/ChipList'
 import { Editable } from '../../editor/Editable'
 import type { PageEditing } from '../../editor/editing'
@@ -248,7 +248,7 @@ function EntryView({ ctx, index, count }: { ctx: Ctx; index: number; count: numb
   const { section, item, editing } = ctx
   if (!editing) {
     return (
-      <article className="resume-item">
+      <article className="resume-item" data-section={section}>
         <ItemBody ctx={ctx} />
       </article>
     )
@@ -300,6 +300,8 @@ export function ResumePreview({ payload, variantId = null, editing: editingProp 
   const editing = variantId ? undefined : editingProp
   const { includedIds, summary } = view
   const template = templateById(payload.templateId)
+  const design = designOf(payload)
+  const knobs = pageKnobs(payload, design)
   const own = !variantId
   const order = pageBlocks(payload, template, view.sectionOrder, own)
   const hidden = new Set(own ? payload.resume.hiddenBlocks ?? [] : [])
@@ -363,7 +365,11 @@ export function ResumePreview({ payload, variantId = null, editing: editingProp 
       )
     }
     if (key === 'skills') {
-      return editing ? <SkillsEditor payload={payload} editing={editing} /> : <SkillsText payload={payload} />
+      return editing ? (
+        <SkillsEditor payload={payload} editing={editing} />
+      ) : (
+        <SkillsText payload={payload} style={knobs.skills} />
+      )
     }
     const section = sections[key]
     const shown = new Set(includedIds[key] ?? [])
@@ -475,51 +481,76 @@ export function ResumePreview({ payload, variantId = null, editing: editingProp 
     )
   }
 
-  const design = designOf(payload)
-  const knobs = pageKnobs(payload, design)
   const { style: paperCss, data: paperData } = paperStyle(design, knobs)
-  const sidebar = knobs.columns === 'one' ? [] : SIDEBAR_SECTIONS
+  const side = knobs.body === 'sidebar-left' ? 'left' : knobs.body === 'sidebar-right' ? 'right' : null
+  const sidebar = side ? lookOf(payload, design.look ?? null).sidebar ?? DEFAULT_SIDEBAR : []
   const asideKeys = visible.filter((key) => sidebar.includes(key))
   const mainKeys = visible.filter((key) => !sidebar.includes(key))
-  const aside = <aside className="resume-aside">{renderColumn(asideKeys)}</aside>
+  // A short line under the name, from the person's own words: the resume's title, else
+  // their latest job title. Only looks with a headline header show it.
+  const latestJob = (sections.experience?.items ?? []).find((item) => (includedIds.experience ?? []).includes(item.id))
+  const headline =
+    knobs.header === 'headline'
+      ? (title && title !== 'General Resume' ? title : '') || text(latestJob?.title) || undefined
+      : undefined
+  const header = editing ? (
+    <HeaderEditor
+      payload={payload}
+      editing={editing}
+      title={title && title !== 'General Resume' && knobs.header !== 'headline' ? title : undefined}
+      headline={headline}
+    />
+  ) : (
+    <header className="resume-header">
+      <h1>{basics.fullName || 'Your Name'}</h1>
+      {headline && <p className="resume-headline">{headline}</p>}
+      {title && title !== 'General Resume' && !headline && <p className="resume-variant-title">{title}</p>}
+      {contact.length > 0 && (
+        <p className="resume-contact">
+          {contact.map((value, index) => (
+            <span key={value}>
+              {index > 0 && <span className="resume-sep"> · </span>}
+              {value}
+            </span>
+          ))}
+        </p>
+      )}
+      {(basics.links ?? []).length > 0 && (
+        <nav aria-label="Profile links">
+          {(basics.links ?? []).map((link, index) => (
+            <a key={`${link.label ?? 'link'}-${link.url ?? index}`} href={link.url}>
+              {link.label || link.url}
+            </a>
+          ))}
+        </nav>
+      )}
+    </header>
+  )
+  const headerInSide = Boolean(side) && knobs.header === 'sidebar'
+  const aside = (
+    <aside className="resume-aside">
+      {headerInSide && header}
+      {renderColumn(asideKeys)}
+    </aside>
+  )
   const main = <div className="resume-main">{renderColumn(mainKeys)}</div>
 
   return (
     <div
       className={`resume-paper${editing ? ' pe-page' : ''}`}
       data-template={template.id}
+      data-look={lookOf(payload, design.look ?? null).id}
       aria-label="Live resume preview"
       style={paperCss}
       {...paperData}
     >
       <style>{`@media print { ${printPageCss(design)} }`}</style>
-      {editing ? (
-        <HeaderEditor
-          payload={payload}
-          editing={editing}
-          title={title && title !== 'General Resume' ? title : undefined}
-        />
-      ) : (
-        <header className="resume-header">
-          <h1>{basics.fullName || 'Your Name'}</h1>
-          {title && title !== 'General Resume' && <p className="resume-variant-title">{title}</p>}
-          {contact.length > 0 && <p>{contact.join(' · ')}</p>}
-          {(basics.links ?? []).length > 0 && (
-            <nav aria-label="Profile links">
-              {(basics.links ?? []).map((link, index) => (
-                <a key={`${link.label ?? 'link'}-${link.url ?? index}`} href={link.url}>
-                  {link.label || link.url}
-                </a>
-              ))}
-            </nav>
-          )}
-        </header>
-      )}
+      {!headerInSide && header}
 
-      {asideKeys.length > 0 ? (
+      {side && (asideKeys.length > 0 || headerInSide) ? (
         // A side column on the right comes after the main story in reading order too.
-        <div className="resume-columns" data-side={knobs.columns}>
-          {knobs.columns === 'right' ? (
+        <div className="resume-columns" data-side={side}>
+          {side === 'right' ? (
             <>
               {main}
               {aside}

@@ -9,34 +9,49 @@ import { templateById } from './templates'
 export type FontId = 'arial' | 'helvetica' | 'geist' | 'georgia' | 'times' | 'lato' | 'plex' | 'sourceserif'
 
 export type Knobs = {
+  // Structure: how the page is laid out.
+  header: 'centered' | 'left' | 'split' | 'banner' | 'headline' | 'sidebar'
+  body: 'single' | 'sidebar-left' | 'sidebar-right' | 'heading-gutter' | 'date-gutter'
+  entry: 'stacked' | 'one-line' | 'company-first' | 'timeline'
+  skills: 'line' | 'tags' | 'grouped' | 'grid'
+  colorUse: 'none' | 'headings' | 'sidebar' | 'band' | 'stripe'
+  // Type and finish.
   font: FontId
   fontSize: number
   lineHeight: number
   sectionGap: number
-  headerAlign: 'center' | 'left'
   accent: string | null
   density: 'regular' | 'tight'
-  nameSize: 'small' | 'medium' | 'large'
+  nameSize: 'small' | 'medium' | 'large' | 'xlarge'
   nameCase: 'normal' | 'upper'
   nameColor: 'ink' | 'accent'
   headerRule: 'none' | 'thin' | 'thick' | 'double'
   headingStyle: 'rule' | 'above' | 'bar' | 'band' | 'caps' | 'plain' | 'smallcaps'
-  headingColor: 'ink' | 'accent'
-  dates: 'right' | 'inline' | 'below'
   bullets: 'dot' | 'dash' | 'none'
   dividers: 'none' | 'line'
-  columns: 'one' | 'left' | 'right'
 }
 
 export type KnobKey = keyof Knobs
 
-export type Look = Partial<Knobs> & { id: string; name: string; description: string }
+export type Look = Partial<Knobs> & {
+  id: string
+  name: string
+  description: string
+  /** Shown in the Design tab gallery (the others are formats' own looks). */
+  gallery?: boolean
+  /** The reading-order check passes cleanly (look-check.mjs keeps this honest). */
+  atsSafe: boolean
+  /** Blocks in the side column, for looks that have one. */
+  sidebar?: string[]
+}
 
 export const BASE_KNOBS = data.base as unknown as Knobs
 export const KNOB_KEYS = Object.keys(BASE_KNOBS) as KnobKey[]
+export const STRUCTURAL_KNOBS = data.structuralKnobs as KnobKey[]
 export const LOOKS = data.looks as unknown as Look[]
-/** Blocks that move into the side column when a look has one. */
-export const SIDEBAR_SECTIONS: string[] = data.sidebarSections
+export const GALLERY_LOOKS = LOOKS.filter((look) => look.gallery)
+/** Blocks in the side column when a look has one and does not say which. */
+export const DEFAULT_SIDEBAR: string[] = data.defaultSidebar
 
 /** id, label, CSS font stack. The three open-licence fonts are bundled (styles/fonts.css). */
 export const FONTS: Array<[FontId, string, string]> = [
@@ -88,7 +103,7 @@ export function knobsOf(look: Look, design: Partial<Record<KnobKey, unknown>>): 
   return knobs
 }
 
-/** How many knobs two looks differ on (the near-duplicate check needs at least 3). */
-export function knobDistance(a: Knobs, b: Knobs): number {
-  return KNOB_KEYS.filter((key) => a[key] !== b[key]).length
+/** How many layout knobs two looks differ on (gallery looks differ on at least 2). */
+export function layoutDistance(a: Knobs, b: Knobs): number {
+  return STRUCTURAL_KNOBS.filter((key) => a[key] !== b[key]).length
 }

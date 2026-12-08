@@ -1,26 +1,103 @@
 {
-  "_about": "Resume templates as data, read by the server (api/templates.py, api/design.py) and the website (web/src/templates). A template is a format (what a market expects: section order, headings, extra blocks) plus a look (how the page appears: knob values). Any look works with any format. A look lists only the knobs it changes from base. Checks: evals/run_evals.py (ids, duplicates, contrast) and web/look-check.mjs (reading order, page count, pictures).",
+  "_about": "Resume templates as data, read by the server (api/templates.py, api/design.py) and the website (web/src/templates). A template is a format (what a market expects: section order, headings, extra blocks) plus a look (how the page appears: knob values). Any look works with any format. A look lists only the knobs it changes from base. Structural knobs (header, body, entry, skills) change the layout; the rest change type and colour. Gallery looks must differ from each other on at least 2 structural knobs. Format looks reproduce the old templates and are shown only as a format's own. atsSafe: the reading-order check passes cleanly (web/look-check.mjs enforces it both ways).",
   "knobs": {
-    "font": ["arial", "helvetica", "geist", "georgia", "times", "lato", "plex", "sourceserif"],
-    "headerAlign": ["center", "left"],
-    "density": ["regular", "tight"],
-    "nameSize": ["small", "medium", "large"],
-    "nameCase": ["normal", "upper"],
-    "nameColor": ["ink", "accent"],
-    "headerRule": ["none", "thin", "thick", "double"],
-    "headingStyle": ["rule", "above", "bar", "band", "caps", "plain", "smallcaps"],
-    "headingColor": ["ink", "accent"],
-    "dates": ["right", "inline", "below"],
-    "bullets": ["dot", "dash", "none"],
-    "dividers": ["none", "line"],
-    "columns": ["one", "left", "right"]
+    "header": [
+      "centered",
+      "left",
+      "split",
+      "banner",
+      "headline",
+      "sidebar"
+    ],
+    "body": [
+      "single",
+      "sidebar-left",
+      "sidebar-right",
+      "heading-gutter",
+      "date-gutter"
+    ],
+    "entry": [
+      "stacked",
+      "one-line",
+      "company-first",
+      "timeline"
+    ],
+    "skills": [
+      "line",
+      "tags",
+      "grouped",
+      "grid"
+    ],
+    "colorUse": [
+      "none",
+      "headings",
+      "sidebar",
+      "band",
+      "stripe"
+    ],
+    "font": [
+      "arial",
+      "helvetica",
+      "geist",
+      "georgia",
+      "times",
+      "lato",
+      "plex",
+      "sourceserif"
+    ],
+    "density": [
+      "regular",
+      "tight"
+    ],
+    "nameSize": [
+      "small",
+      "medium",
+      "large",
+      "xlarge"
+    ],
+    "nameCase": [
+      "normal",
+      "upper"
+    ],
+    "nameColor": [
+      "ink",
+      "accent"
+    ],
+    "headerRule": [
+      "none",
+      "thin",
+      "thick",
+      "double"
+    ],
+    "headingStyle": [
+      "rule",
+      "above",
+      "bar",
+      "band",
+      "caps",
+      "plain",
+      "smallcaps"
+    ],
+    "bullets": [
+      "dot",
+      "dash",
+      "none"
+    ],
+    "dividers": [
+      "none",
+      "line"
+    ]
   },
   "base": {
+    "header": "centered",
+    "body": "single",
+    "entry": "stacked",
+    "skills": "line",
+    "colorUse": "none",
     "font": "arial",
     "fontSize": 10.5,
     "lineHeight": 1.4,
     "sectionGap": 18,
-    "headerAlign": "center",
     "accent": null,
     "density": "regular",
     "nameSize": "large",
@@ -28,18 +105,19 @@
     "nameColor": "ink",
     "headerRule": "thick",
     "headingStyle": "rule",
-    "headingColor": "ink",
-    "dates": "right",
     "bullets": "dot",
-    "dividers": "none",
-    "columns": "one"
+    "dividers": "none"
   },
-  "sidebarSections": ["skills", "languages", "certifications"],
   "formats": [
     {
       "id": "classic",
       "name": "General",
-      "markets": ["India", "US", "UK", "Europe"],
+      "markets": [
+        "India",
+        "US",
+        "UK",
+        "Europe"
+      ],
       "description": "Summary and skills, then your experience. Right for most jobs.",
       "leadSections": [],
       "skillsPosition": "top",
@@ -49,7 +127,9 @@
     {
       "id": "us-one-page",
       "name": "US one-page",
-      "markets": ["US"],
+      "markets": [
+        "US"
+      ],
       "description": "Tight spacing to fit one page, skills at the end.",
       "leadSections": [],
       "skillsPosition": "bottom",
@@ -59,9 +139,17 @@
     {
       "id": "student",
       "name": "Student or fresher",
-      "markets": ["India", "US", "UK", "Europe"],
+      "markets": [
+        "India",
+        "US",
+        "UK",
+        "Europe"
+      ],
       "description": "Education first, then projects and internships. For your first job.",
-      "leadSections": ["education", "projects"],
+      "leadSections": [
+        "education",
+        "projects"
+      ],
       "skillsPosition": "top",
       "summaryLabel": "Career objective",
       "look": "bright"
@@ -69,7 +157,10 @@
     {
       "id": "uk-cv",
       "name": "CV (UK and Europe)",
-      "markets": ["UK", "Europe"],
+      "markets": [
+        "UK",
+        "Europe"
+      ],
       "description": "Personal statement and key skills first, with room to run to two pages.",
       "leadSections": [],
       "skillsPosition": "top",
@@ -79,12 +170,19 @@
     {
       "id": "india-govt",
       "name": "Government job or biodata",
-      "markets": ["India"],
+      "markets": [
+        "India"
+      ],
       "description": "For government, PSU and local jobs: personal details and the declaration.",
-      "leadSections": ["education", "experience"],
+      "leadSections": [
+        "education",
+        "experience"
+      ],
       "skillsPosition": "bottom",
       "summaryLabel": "Career objective",
-      "sectionTitles": { "languages": "Languages known" },
+      "sectionTitles": {
+        "languages": "Languages known"
+      },
       "personalDetails": true,
       "declaration": true,
       "look": "formal"
@@ -92,70 +190,228 @@
     {
       "id": "academic",
       "name": "Academic CV",
-      "markets": ["India", "US", "UK", "Europe"],
+      "markets": [
+        "India",
+        "US",
+        "UK",
+        "Europe"
+      ],
       "description": "Education and publications first; runs to as many pages as needed.",
-      "leadSections": ["education", "publications", "experience", "achievements"],
+      "leadSections": [
+        "education",
+        "publications",
+        "experience",
+        "achievements"
+      ],
       "skillsPosition": "bottom",
       "summaryLabel": "Research interests",
-      "sectionTitles": { "experience": "Research and teaching experience", "achievements": "Awards and grants" },
+      "sectionTitles": {
+        "experience": "Research and teaching experience",
+        "achievements": "Awards and grants"
+      },
       "look": "scholarly"
     }
   ],
   "looks": [
-    { "id": "classic", "name": "Classic", "description": "Centred name, a strong line under it, ruled headings." },
-    { "id": "modern", "name": "Modern", "description": "Left-aligned, a coloured name and a bar beside each heading.",
-      "font": "helvetica", "headerAlign": "left", "accent": "#0f766e", "nameSize": "medium", "nameColor": "accent",
-      "headerRule": "none", "headingStyle": "bar", "headingColor": "accent" },
-    { "id": "compact", "name": "Compact", "description": "Tight spacing and a smaller name, to fit more on one page.",
-      "fontSize": 10, "lineHeight": 1.32, "sectionGap": 10, "density": "tight", "nameSize": "small", "headerRule": "thin" },
-    { "id": "bright", "name": "Bright", "description": "Blue headings and a double line under the name.",
-      "accent": "#1d4ed8", "headerRule": "double", "headingColor": "accent" },
-    { "id": "statement", "name": "Statement", "description": "Georgia, airy spacing and plain headings.",
-      "font": "georgia", "lineHeight": 1.55, "sectionGap": 22, "headerRule": "thin", "headingStyle": "plain" },
-    { "id": "formal", "name": "Formal", "description": "Times, the name in capitals, grey bands behind headings.",
-      "font": "times", "nameCase": "upper", "headingStyle": "band" },
-    { "id": "scholarly", "name": "Scholarly", "description": "Georgia with small-capital headings, like a printed CV.",
-      "font": "georgia", "headerRule": "thin", "headingStyle": "smallcaps" },
-    { "id": "slate", "name": "Slate", "description": "IBM Plex Sans, slate headings in capitals, dates under titles.",
-      "font": "plex", "headerAlign": "left", "accent": "#334155", "headerRule": "none", "headingStyle": "caps",
-      "headingColor": "accent", "dates": "below" },
-    { "id": "ledger", "name": "Ledger", "description": "Source Serif, a line above each heading, dash bullets.",
-      "font": "sourceserif", "headerRule": "thin", "headingStyle": "above", "bullets": "dash" },
-    { "id": "dense", "name": "Dense", "description": "Lato, left-aligned and tight, for a long history on one page.",
-      "font": "lato", "fontSize": 10, "lineHeight": 1.3, "sectionGap": 10, "density": "tight", "nameSize": "small",
-      "headerAlign": "left", "headerRule": "thin", "headingStyle": "caps" },
-    { "id": "side-left", "name": "Side column", "description": "Skills, languages and certificates in a column on the left.",
-      "columns": "left", "headerAlign": "left", "headerRule": "none", "accent": "#1f6f50", "headingStyle": "caps",
-      "headingColor": "accent" },
-    { "id": "side-right", "name": "Side column, right", "description": "Your experience first, a narrow column on the right.",
-      "columns": "right", "font": "plex", "headerAlign": "left", "headerRule": "thin" },
-    { "id": "banded", "name": "Banded", "description": "Lato, tinted bands behind headings and a blue name.",
-      "font": "lato", "headerAlign": "left", "accent": "#2457c5", "nameColor": "accent", "headerRule": "none",
-      "headingStyle": "band" },
-    { "id": "editorial", "name": "Editorial", "description": "Source Serif, the name in capitals, small-capital headings.",
-      "font": "sourceserif", "nameCase": "upper", "headingStyle": "smallcaps", "headerRule": "double", "lineHeight": 1.5 },
-    { "id": "minimal", "name": "Minimal", "description": "No lines at all; dates beside titles and dash bullets.",
-      "font": "helvetica", "headerAlign": "left", "headerRule": "none", "headingStyle": "caps", "dates": "inline",
-      "bullets": "dash" },
-    { "id": "executive", "name": "Executive", "description": "Georgia, the name in capitals, deep red headings with a line above.",
-      "font": "georgia", "nameCase": "upper", "headingStyle": "above", "accent": "#8a2b2b", "headingColor": "accent" },
-    { "id": "clean-lines", "name": "Clean lines", "description": "IBM Plex Sans, a thin line between sections, plain headings.",
-      "font": "plex", "dividers": "line", "headingStyle": "plain", "headerRule": "none", "headerAlign": "left" },
-    { "id": "bold-bar", "name": "Bold bar", "description": "A red bar beside each heading and a red name.",
-      "headingStyle": "bar", "accent": "#8a2b2b", "headingColor": "accent", "nameColor": "accent", "headerRule": "thin" },
-    { "id": "teal", "name": "Teal", "description": "Lato, teal ruled headings, dates under titles.",
-      "font": "lato", "headingColor": "accent", "accent": "#0e7490", "headerRule": "thin", "dates": "below" },
-    { "id": "quiet-serif", "name": "Quiet serif", "description": "Source Serif, left-aligned, plain headings and dashes.",
-      "font": "sourceserif", "headingStyle": "plain", "headerRule": "none", "headerAlign": "left", "bullets": "dash" },
-    { "id": "violet", "name": "Violet", "description": "IBM Plex Sans with a purple bar beside each heading.",
-      "font": "plex", "accent": "#5b3f9e", "headingStyle": "bar", "headingColor": "accent", "nameSize": "medium",
-      "headerAlign": "left", "headerRule": "none" },
-    { "id": "airy", "name": "Airy", "description": "Lato with generous spacing and a line above each heading.",
-      "font": "lato", "lineHeight": 1.55, "sectionGap": 24, "headingStyle": "above", "headerRule": "none" },
-    { "id": "dense-serif", "name": "Dense serif", "description": "Times, tight spacing and dash bullets, for one full page.",
-      "font": "times", "fontSize": 10, "lineHeight": 1.3, "sectionGap": 10, "density": "tight", "nameSize": "small",
-      "headerRule": "thin", "bullets": "dash" },
-    { "id": "banded-serif", "name": "Banded serif", "description": "Georgia, left-aligned, grey heading bands, dates beside titles.",
-      "font": "georgia", "headingStyle": "band", "headerAlign": "left", "headerRule": "thin", "dates": "inline" }
+    {
+      "id": "classic",
+      "name": "Classic",
+      "gallery": true,
+      "atsSafe": true,
+      "description": "Centred name over a strong line, ruled headings, one column."
+    },
+    {
+      "id": "split",
+      "name": "Split",
+      "gallery": true,
+      "atsSafe": true,
+      "description": "Name on the left, contact on the right, one-line entries and skill tags under a coloured top stripe.",
+      "header": "split",
+      "entry": "one-line",
+      "skills": "tags",
+      "colorUse": "stripe",
+      "accent": "#2457c5",
+      "font": "plex",
+      "headerRule": "thin",
+      "headingStyle": "caps"
+    },
+    {
+      "id": "sidebar",
+      "name": "Sidebar",
+      "gallery": true,
+      "atsSafe": false,
+      "description": "A tinted column on the left holds your name, contact, skills and education.",
+      "header": "sidebar",
+      "body": "sidebar-left",
+      "skills": "tags",
+      "colorUse": "sidebar",
+      "accent": "#1f6f50",
+      "font": "lato",
+      "headingStyle": "caps",
+      "headerRule": "none",
+      "sidebar": [
+        "skills",
+        "education",
+        "languages",
+        "certifications"
+      ]
+    },
+    {
+      "id": "banner",
+      "name": "Banner",
+      "gallery": true,
+      "atsSafe": true,
+      "description": "Name and contact on a dark band, employer first in each entry, skills in rows.",
+      "header": "banner",
+      "entry": "company-first",
+      "skills": "grouped",
+      "colorUse": "band",
+      "accent": "#1e3a5f",
+      "font": "helvetica",
+      "headerRule": "none"
+    },
+    {
+      "id": "margin",
+      "name": "Margin",
+      "gallery": true,
+      "atsSafe": false,
+      "description": "Section headings sit in a left margin, content to their right. Serif, quiet.",
+      "header": "left",
+      "body": "heading-gutter",
+      "colorUse": "headings",
+      "accent": "#8a2b2b",
+      "font": "sourceserif",
+      "headingStyle": "plain",
+      "headerRule": "none",
+      "nameSize": "medium"
+    },
+    {
+      "id": "timeline",
+      "name": "Timeline",
+      "gallery": true,
+      "atsSafe": true,
+      "description": "A big name and headline, dates in a left column and a line joining your entries.",
+      "header": "headline",
+      "body": "date-gutter",
+      "entry": "timeline",
+      "skills": "grid",
+      "colorUse": "headings",
+      "accent": "#0e7490",
+      "font": "lato",
+      "headerRule": "none",
+      "headingStyle": "caps",
+      "nameSize": "xlarge"
+    },
+    {
+      "id": "rail",
+      "name": "Right rail",
+      "gallery": true,
+      "atsSafe": false,
+      "description": "Your story on the left; skills, languages and certificates in a narrow column on the right.",
+      "header": "left",
+      "body": "sidebar-right",
+      "skills": "grouped",
+      "colorUse": "headings",
+      "accent": "#5b3f9e",
+      "font": "plex",
+      "headerRule": "thin",
+      "headingStyle": "bar",
+      "sidebar": [
+        "skills",
+        "languages",
+        "certifications"
+      ]
+    },
+    {
+      "id": "ledger",
+      "name": "Ledger",
+      "gallery": true,
+      "atsSafe": true,
+      "description": "Formal serif in capitals, employer first, skills in a tidy grid.",
+      "entry": "company-first",
+      "skills": "grid",
+      "font": "georgia",
+      "nameCase": "upper",
+      "headingStyle": "smallcaps",
+      "headerRule": "double",
+      "bullets": "dash",
+      "dividers": "line"
+    },
+    {
+      "id": "compact",
+      "name": "Compact",
+      "atsSafe": true,
+      "description": "Tight spacing and a smaller name, to fit more on one page.",
+      "fontSize": 10,
+      "lineHeight": 1.32,
+      "sectionGap": 10,
+      "density": "tight",
+      "nameSize": "small",
+      "headerRule": "thin"
+    },
+    {
+      "id": "bright",
+      "name": "Bright",
+      "atsSafe": true,
+      "description": "Blue headings and a double line under the name.",
+      "accent": "#1d4ed8",
+      "headerRule": "double",
+      "colorUse": "headings"
+    },
+    {
+      "id": "statement",
+      "name": "Statement",
+      "atsSafe": true,
+      "description": "Georgia, airy spacing and plain headings.",
+      "font": "georgia",
+      "lineHeight": 1.55,
+      "sectionGap": 22,
+      "headerRule": "thin",
+      "headingStyle": "plain"
+    },
+    {
+      "id": "formal",
+      "name": "Formal",
+      "atsSafe": true,
+      "description": "Times, the name in capitals, grey bands behind headings.",
+      "font": "times",
+      "nameCase": "upper",
+      "headingStyle": "band"
+    },
+    {
+      "id": "scholarly",
+      "name": "Scholarly",
+      "atsSafe": true,
+      "description": "Georgia with small-capital headings, like a printed CV.",
+      "font": "georgia",
+      "headerRule": "thin",
+      "headingStyle": "smallcaps"
+    },
+    {
+      "id": "modern",
+      "name": "Modern",
+      "atsSafe": true,
+      "description": "Left-aligned, a coloured name and a bar beside each heading.",
+      "header": "left",
+      "font": "helvetica",
+      "accent": "#0f766e",
+      "nameSize": "medium",
+      "nameColor": "accent",
+      "headerRule": "none",
+      "headingStyle": "bar",
+      "colorUse": "headings"
+    }
+  ],
+  "structuralKnobs": [
+    "header",
+    "body",
+    "entry",
+    "skills"
+  ],
+  "defaultSidebar": [
+    "skills",
+    "education",
+    "languages",
+    "certifications"
   ]
 }

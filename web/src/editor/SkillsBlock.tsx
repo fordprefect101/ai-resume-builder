@@ -14,9 +14,44 @@ function groupsOf(payload: ResumePayload): SkillGroup[] {
   return [{ id: 'sg_plain', name: '', skills: payload.inventory.skills }]
 }
 
-/** Read-only skills: one line, or one line per group ("Languages: Python · Go"). */
-export function SkillsText({ payload }: { payload: ResumePayload }) {
+/**
+ * Read-only skills, in the look's style:
+ * - line: one line, or one line per group ("Languages: Python · Go");
+ * - tags: each skill in a small box;
+ * - grouped: group names in a column, their skills beside them (a line without groups);
+ * - grid: skills in even columns.
+ */
+export function SkillsText({ payload, style = 'line' }: { payload: ResumePayload; style?: SkillsStyle }) {
   const groups = groupsOf(payload).filter((g) => g.skills.length)
+  const named = groups.some((g) => g.name)
+  if (style === 'tags' || style === 'grid') {
+    return (
+      <>
+        {groups.map((g) => (
+          <div key={g.id} className="resume-skill-set">
+            {g.name && <strong>{g.name}</strong>}
+            <ul className={style === 'tags' ? 'resume-skill-tags' : 'resume-skill-grid'}>
+              {g.skills.map((skill) => (
+                <li key={skill}>{skill}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </>
+    )
+  }
+  if (style === 'grouped' && named) {
+    return (
+      <dl className="resume-skill-rows">
+        {groups.map((g) => (
+          <div key={g.id}>
+            <dt>{g.name || 'Other'}</dt>
+            <dd>{g.skills.join(' · ')}</dd>
+          </div>
+        ))}
+      </dl>
+    )
+  }
   if (groups.length === 1 && !groups[0].name) return <p>{groups[0].skills.join(' · ')}</p>
   return (
     <>
@@ -29,6 +64,8 @@ export function SkillsText({ payload }: { payload: ResumePayload }) {
     </>
   )
 }
+
+export type SkillsStyle = 'line' | 'tags' | 'grouped' | 'grid'
 
 function DropZone({ id, children }: { id: string; children: React.ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id })

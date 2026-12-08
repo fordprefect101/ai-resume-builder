@@ -70,7 +70,8 @@ export function DesignPanel({ payload, design, pages, disabled, pageRef, onPrevi
   const template = templateById(payload.templateId)
   const auto = payload.templateChoice === 'auto'
   const look = lookOf(payload, design.look ?? null)
-  const DEFAULT_SHOWN = lookDefaults(pageKnobs(payload, design))
+  const knobs = pageKnobs(payload, design)
+  const DEFAULT_SHOWN = lookDefaults(knobs)
 
   /** Picking a look starts it fresh: the person's own changes go, the paper size stays. */
   function pickLook(id: string) {
@@ -181,10 +182,10 @@ export function DesignPanel({ payload, design, pages, disabled, pageRef, onPrevi
         <p className="pe-panel-note">
           <b>{look.name}</b>. {look.description}
         </p>
-        {pageKnobs(payload, design).columns !== 'one' && (
+        {!look.atsSafe && (
           <p className="pe-note-warn">
-            Some screening software reads a side column out of order. For online applications, a one-column look is
-            safer.
+            Some screening software reads this layout out of order. For online applications, pick a look marked
+            ATS-safe.
           </p>
         )}
         <LookGallery
@@ -296,6 +297,7 @@ export function DesignPanel({ payload, design, pages, disabled, pageRef, onPrevi
               ))}
             </span>
           </div>
+          {(knobs.header === 'centered' || knobs.header === 'left') && (
           <div className="pe-line">
             <span>Name and contact</span>
             <span className="pe-seg">
@@ -303,7 +305,7 @@ export function DesignPanel({ payload, design, pages, disabled, pageRef, onPrevi
                 <button
                   key={align}
                   type="button"
-                  className={(design.headerAlign ?? look.headerAlign ?? 'center') === align ? 'is-on' : undefined}
+                  className={(knobs.header === 'left' ? 'left' : 'center') === align ? 'is-on' : undefined}
                   disabled={disabled}
                   onClick={() => void onSave({ headerAlign: align })}
                 >
@@ -312,6 +314,7 @@ export function DesignPanel({ payload, design, pages, disabled, pageRef, onPrevi
               ))}
             </span>
           </div>
+          )}
           <button
             type="button"
             className="pe-quiet"

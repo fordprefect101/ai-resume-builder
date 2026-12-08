@@ -981,10 +981,6 @@
 .resume-paper[data-accent] .resume-header { border-bottom-color: var(--rs-accent); }
 .resume-paper[data-accent] .resume-header a,
 .resume-paper[data-accent] .resume-header h1 { color: var(--rs-accent); }
-.resume-paper[data-align="left"] .resume-header { text-align: left; }
-.resume-paper[data-align="left"] .resume-header nav { justify-content: flex-start; }
-.resume-paper[data-align="center"] .resume-header { text-align: center; }
-.resume-paper[data-align="center"] .resume-header nav { justify-content: center; }
 
 .resume-header {
   padding-bottom: 14px;
@@ -1420,7 +1416,63 @@
 
 /* ---- Looks (templates/looks.ts). Each knob value of a look arrives as a data attribute
    on the page (editor/design.ts paperStyle); the base rules above are the Classic look,
-   and each rule here changes only what that knob value differs in. ---- */
+   and each rule here changes only what that knob value differs in.
+   Structure: data-header, data-body, data-entry, data-skills. Colour: data-color.
+   Finish: name, header line, headings, density, bullets, dividers. ---- */
+
+/* Colours and fills print as shown (banner, sidebar tint, tags). */
+.resume-paper { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+
+/* -- Header -- */
+.resume-paper[data-header="left"] .resume-header { text-align: left; }
+.resume-paper[data-header="left"] .resume-header nav { justify-content: flex-start; }
+.resume-headline { margin: -2px 0 6px; color: var(--rs-accent, #374151); font-size: 1.25em; }
+
+/* Split: name (and headline) on the left, contact and links on the right. */
+.resume-paper[data-header="split"] .resume-header {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 24px;
+  align-items: end;
+  text-align: right;
+}
+.resume-paper[data-header="split"] .resume-header > * { grid-column: 2; }
+.resume-paper[data-header="split"] .resume-header > h1 { grid-column: 1; grid-row: 1 / span 3; align-self: end; margin: 0; text-align: left; }
+.resume-paper[data-header="split"] .resume-header nav { justify-content: flex-end; margin-top: 2px; }
+
+/* Banner: name and contact in white on a filled band. */
+.resume-paper[data-header="banner"] .resume-header {
+  padding: 22px 26px;
+  border: none;
+  border-radius: 4px;
+  background: #1f2937;
+  color: #fff;
+  text-align: left;
+}
+.resume-paper[data-header="banner"][data-color="band"] .resume-header { background: var(--rs-accent); }
+.resume-paper[data-header="banner"] .resume-header h1,
+.resume-paper[data-header="banner"] .resume-header p,
+.resume-paper[data-header="banner"] .resume-header a { color: #fff; }
+.resume-paper[data-header="banner"] .resume-header nav { justify-content: flex-start; }
+.resume-paper[data-header="banner"] .resume-header a { text-decoration: underline; text-underline-offset: 2px; }
+
+/* Headline: a big name with a short line under it. */
+.resume-paper[data-header="headline"] .resume-header { text-align: left; }
+.resume-paper[data-header="headline"] .resume-header nav { justify-content: flex-start; }
+
+/* In the side column: name and contact stacked at the top of the column. */
+.resume-aside .resume-header { padding: 0 0 14px; border: none; text-align: left; }
+.resume-aside .resume-header h1 { font-size: 22px; line-height: 1.15; }
+.resume-aside .resume-header .resume-contact > span,
+.resume-aside .resume-header .pe-joined > * { display: block; }
+.resume-aside .resume-header .resume-contact > .resume-sep,
+.resume-aside .resume-header .resume-contact > span > .resume-sep,
+.resume-aside .resume-header .resume-contact > .pe-sep { display: none; }
+.resume-aside .resume-header nav { flex-direction: column; gap: 2px; justify-content: flex-start; }
+.resume-aside .resume-header p { font-size: 0.9em; overflow-wrap: anywhere; }
+
+/* -- Name -- */
+.resume-paper[data-name-size="xlarge"] .resume-header h1 { font-size: 38px; letter-spacing: -0.01em; }
 .resume-paper[data-name-size="medium"] .resume-header h1 { font-size: 28px; }
 .resume-paper[data-name-size="small"] .resume-header h1 { font-size: 24px; }
 .resume-paper[data-name-case="upper"] .resume-header h1 { text-transform: uppercase; }
@@ -1430,6 +1482,7 @@
 .resume-paper[data-header-rule="double"] .resume-header { border-bottom: 3px double #1f2937; }
 .resume-paper[data-header-rule="none"] .resume-header { border-bottom: none; }
 
+/* -- Section headings -- */
 .resume-paper[data-heading="above"] .resume-section > h2 {
   padding: 4px 0 0;
   border-bottom: none;
@@ -1463,11 +1516,23 @@
   letter-spacing: 0.04em;
   text-transform: none;
 }
-.resume-paper[data-heading-color="accent"] .resume-section > h2 {
+
+/* -- Colour use -- */
+.resume-paper[data-color="headings"] .resume-section > h2 {
   color: var(--rs-accent);
   border-color: var(--rs-accent);
 }
+.resume-paper[data-color="stripe"] { border-top: 8px solid var(--rs-accent); }
+.resume-paper[data-color="stripe"] .resume-section > h2 { color: var(--rs-accent); }
+.resume-paper[data-color="sidebar"] .resume-aside {
+  padding: 18px 16px;
+  border: none;
+  background: color-mix(in srgb, var(--rs-accent) 9%, #fff);
+}
+.resume-paper[data-color="sidebar"] .resume-aside .resume-section > h2,
+.resume-paper[data-color="sidebar"] .resume-aside .resume-header h1 { color: var(--rs-accent); }
 
+/* -- Density -- */
 .resume-paper[data-density="tight"] .resume-header { padding-bottom: 8px; }
 .resume-paper[data-density="tight"] .resume-header h1 { margin-bottom: 2px; }
 .resume-paper[data-density="tight"] .resume-section > h2 {
@@ -1478,17 +1543,17 @@
 .resume-paper[data-density="tight"] .resume-item ul { margin-top: 2px; }
 .resume-paper[data-density="tight"] .resume-item:last-child { margin-bottom: 0; }
 
-.resume-paper[data-dates="inline"] .resume-item-heading { justify-content: flex-start; }
-.resume-paper[data-dates="below"] .resume-item-heading { display: grid; gap: 0; }
-
-.resume-paper[data-bullets="dash"] .resume-item ul { list-style-type: "\2013  "; }
-.resume-paper[data-bullets="none"] .resume-item ul { padding-left: 0; list-style: none; }
-
-.resume-paper[data-dividers="line"] .resume-section + .resume-section {
-  padding-top: calc(var(--rs-gap, 18px) * 0.6);
-  border-top: 1px solid #e5e7eb;
+/* -- Body -- */
+.resume-columns {
+  display: grid;
+  grid-template-columns: 31% 1fr;
+  gap: 26px;
+  margin-top: 8px;
 }
-
+.resume-aside {
+  padding-right: 18px;
+  border-right: 1px solid #e5e7eb;
+}
 .resume-columns[data-side="right"] { grid-template-columns: 1fr 30%; }
 .resume-columns[data-side="right"] .resume-aside {
   padding-right: 0;
@@ -1496,27 +1561,124 @@
   border-right: none;
   border-left: 1px solid #e5e7eb;
 }
-
-.resume-columns {
-  display: grid;
-  grid-template-columns: 30% 1fr;
-  gap: 28px;
-  margin-top: 8px;
-}
-
-.resume-aside {
-  padding-right: 18px;
-  border-right: 1px solid #e5e7eb;
-}
-
+/* With the name in the side column, the columns start at the very top. */
+.resume-paper[data-header="sidebar"] .resume-columns { margin-top: 0; }
 .resume-aside .resume-section:first-child,
-.resume-main .resume-section:first-child {
-  margin-top: 0;
+.resume-main .resume-section:first-child,
+.resume-aside .resume-header + .resume-section { margin-top: 0; }
+.resume-aside .resume-item-heading { display: grid; gap: 2px; }
+
+/* Heading gutter: each section heading in a left margin, its content to the right. */
+.resume-paper[data-body="heading-gutter"] .resume-section {
+  display: grid;
+  grid-template-columns: 118px 1fr;
+  column-gap: 18px;
+}
+.resume-paper[data-body="heading-gutter"] .resume-section > * { grid-column: 2; }
+.resume-paper[data-body="heading-gutter"] .resume-section > h2 {
+  grid-column: 1;
+  grid-row: 1 / span 40;
+  margin: 1px 0 0;
+  padding: 0;
+  border: none;
+  font-size: 12.5px;
+  line-height: 1.3;
 }
 
-.resume-aside .resume-item-heading {
-  display: grid;
-  gap: 2px;
+/* Date gutter: dates in a left column beside each entry. */
+.resume-paper[data-body="date-gutter"] { --rs-indent: 96px; }
+.resume-paper[data-body="date-gutter"] .resume-item { position: relative; padding-left: var(--rs-indent); }
+.resume-paper[data-body="date-gutter"] .resume-item-heading time {
+  position: absolute;
+  top: 1px;
+  left: 0;
+  width: calc(var(--rs-indent) - 14px);
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+.resume-paper[data-body="date-gutter"] .resume-item-heading { display: block; }
+
+/* -- Entry -- */
+/* One line: title · company … date. */
+.resume-paper[data-entry="one-line"] .resume-item-heading { align-items: baseline; }
+.resume-paper[data-entry="one-line"] .resume-item-heading > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
+.resume-paper[data-entry="one-line"] .resume-item-heading > div > span::before { content: "· "; color: #9ca3af; }
+
+/* Employer first: company (or school) in bold, the role under it. Jobs and education only. */
+.resume-paper[data-entry="company-first"] :is([data-section="experience"], [data-pe-section="experience"], [data-section="education"], [data-pe-section="education"]) > .resume-item-heading > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.resume-paper[data-entry="company-first"] :is([data-section="experience"], [data-pe-section="experience"], [data-section="education"], [data-pe-section="education"]) > .resume-item-heading > div > span {
+  color: #111827;
+  font-weight: 700;
+  font-size: 12.5px;
+}
+.resume-paper[data-entry="company-first"] :is([data-section="experience"], [data-pe-section="experience"], [data-section="education"], [data-pe-section="education"]) > .resume-item-heading > div > strong {
+  color: #374151;
+  font-weight: 400;
+  font-style: italic;
+}
+
+/* Entries in a side column always stack: the column is too narrow for one line. */
+.resume-paper .resume-aside .resume-item-heading > div { display: grid; }
+.resume-paper .resume-aside .resume-item-heading > div > span::before { content: none; }
+
+/* Timeline: a dot for each entry on a line that joins them. */
+.resume-paper[data-entry="timeline"] .resume-item {
+  position: relative;
+  padding-left: calc(var(--rs-indent, 0px) + 18px);
+}
+.resume-paper[data-entry="timeline"] .resume-item::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: -14px;
+  left: calc(var(--rs-indent, 0px) + 3px);
+  width: 2px;
+  background: color-mix(in srgb, var(--rs-accent, #6b7280) 25%, #fff);
+}
+.resume-paper[data-entry="timeline"] .resume-item:last-child::before { bottom: 0; }
+.resume-paper[data-entry="timeline"] .resume-item::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: var(--rs-indent, 0px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--rs-accent, #374151);
+}
+
+/* -- Skills -- */
+.resume-skill-set { margin-top: 2px; }
+.resume-skill-set + .resume-skill-set { margin-top: 6px; }
+.resume-skill-set > strong { display: block; margin-bottom: 3px; color: #111827; font-size: 11.5px; }
+.resume-skill-tags,
+.resume-skill-grid { margin: 0; padding: 0; list-style: none; }
+.resume-skill-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.resume-skill-tags li {
+  padding: 1px 8px;
+  border: 1px solid color-mix(in srgb, var(--rs-accent, #6b7280) 45%, #fff);
+  border-radius: 3px;
+  font-size: 0.92em;
+}
+.resume-skill-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 16px; }
+.resume-aside .resume-skill-grid { grid-template-columns: 1fr 1fr; }
+.resume-skill-rows { display: grid; gap: 3px; margin: 0; }
+.resume-skill-rows > div { display: grid; grid-template-columns: 140px 1fr; gap: 12px; }
+.resume-skill-rows dt { color: #111827; font-weight: 700; }
+.resume-skill-rows dd { margin: 0; }
+.resume-aside .resume-skill-rows > div { grid-template-columns: 1fr; gap: 0; }
+.resume-aside .resume-skill-rows > div + div { margin-top: 4px; }
+
+/* -- Bullets, dividers -- */
+.resume-paper[data-bullets="dash"] .resume-item ul { list-style-type: "\2013  "; }
+.resume-paper[data-bullets="none"] .resume-item ul { padding-left: 0; list-style: none; }
+
+.resume-paper[data-dividers="line"] .resume-section + .resume-section {
+  padding-top: calc(var(--rs-gap, 18px) * 0.6);
+  border-top: 1px solid #e5e7eb;
 }
 
 /* "Continue with Google" in the login box (Google's button rules: white, the G mark, its words). */

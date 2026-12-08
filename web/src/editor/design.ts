@@ -11,6 +11,8 @@ export { FONTS } from '../templates/looks'
 export type Design = Partial<Omit<Knobs, 'accent'>> & {
   look?: string
   accent?: string
+  /** The person's own "name and contact" alignment (centred or left headers only). */
+  headerAlign?: 'center' | 'left'
   margin?: number
   paper?: 'a4' | 'letter'
 }
@@ -48,7 +50,11 @@ export function designOf(payload: ResumePayload): Design {
 
 /** Every knob on the page: the look's, with the person's changes on top. */
 export function pageKnobs(payload: ResumePayload, design: Design = designOf(payload)): Knobs {
-  return knobsOf(lookOf(payload, design.look ?? null), design)
+  const knobs = knobsOf(lookOf(payload, design.look ?? null), design)
+  if (design.headerAlign && (knobs.header === 'centered' || knobs.header === 'left')) {
+    knobs.header = design.headerAlign === 'center' ? 'centered' : 'left'
+  }
+  return knobs
 }
 
 export function paperOf(design: Design) {
@@ -86,18 +92,19 @@ export function paperStyle(design: Design, knobs: Knobs): { style: CSSProperties
   }
   const data: Record<string, string> = {
     'data-paper': design.paper ?? 'a4',
-    'data-align': knobs.headerAlign,
+    'data-header': knobs.header,
+    'data-body': knobs.body,
+    'data-entry': knobs.entry,
+    'data-skills': knobs.skills,
+    'data-color': accent ? knobs.colorUse : 'none',
     'data-density': knobs.density,
     'data-name-size': knobs.nameSize,
     'data-name-case': knobs.nameCase,
     'data-name-color': accent ? knobs.nameColor : 'ink',
     'data-header-rule': knobs.headerRule,
     'data-heading': knobs.headingStyle,
-    'data-heading-color': accent ? knobs.headingColor : 'ink',
-    'data-dates': knobs.dates,
     'data-bullets': knobs.bullets,
     'data-dividers': knobs.dividers,
-    'data-columns': knobs.columns,
   }
   // A colour the person picked themselves colours the name, headings and lines too.
   if (design.accent) data['data-accent'] = 'set'

@@ -2226,7 +2226,7 @@ def _contrast_on_white(hex_colour: str) -> float:
 
 
 def test_looks_are_sound() -> bool:
-    """Every look uses known knob values, reads well, and is not a near-copy of another."""
+    """Every look uses known knob values and reads well; gallery looks differ in layout."""
     import templates
     from design import _RANGES, normalize_design
 
@@ -2234,12 +2234,19 @@ def test_looks_are_sound() -> bool:
     looks = {look_id: templates.look_knobs(look_id) for look_id in templates.LOOK_IDS}
     if len(looks) != len(templates.DATA["looks"]):
         problems.append("two looks share an id")
+    blocks = {"skills", "education", "languages", "certifications", "projects", "achievements", "volunteering",
+              "publications", "summary"}
     for look in templates.DATA["looks"]:
-        unknown = set(look) - set(templates.BASE_LOOK) - {"id", "name", "description"}
+        unknown = set(look) - set(templates.BASE_LOOK) - {"id", "name", "description", "gallery", "atsSafe", "sidebar"}
         if unknown:
             problems.append(f"{look['id']}: unknown knobs {sorted(unknown)}")
-        if not look.get("name") or not look.get("description"):
-            problems.append(f"{look['id']}: needs a name and a description")
+        if not look.get("name") or not look.get("description") or not isinstance(look.get("atsSafe"), bool):
+            problems.append(f"{look['id']}: needs a name, a description and atsSafe")
+        if set(look.get("sidebar") or []) - blocks:
+            problems.append(f"{look['id']}: unknown sidebar blocks {look.get('sidebar')}")
+    for fmt in templates.DATA["formats"]:
+        if not next(l for l in templates.DATA["looks"] if l["id"] == fmt["look"])["atsSafe"]:
+            problems.append(f"format {fmt['id']}'s own look is not ATS-safe")
     for look_id, knobs in looks.items():
         for key, allowed in templates.KNOBS.items():
             if knobs[key] not in allowed:
@@ -2249,25 +2256,31 @@ def test_looks_are_sound() -> bool:
                 problems.append(f"{look_id}: {key}={knobs[key]} outside {low}-{high}")
         accent = knobs["accent"]
         if accent is not None and _contrast_on_white(accent) < 4.5:
-            problems.append(f"{look_id}: accent {accent} is too light to read or print")
-        if accent is None and "accent" in (knobs["nameColor"], knobs["headingColor"]):
+            problems.append(f"{look_id}: accent {accent} is too light to read, print or carry white text")
+        if accent is None and (knobs["nameColor"] == "accent" or knobs["colorUse"] != "none"):
             problems.append(f"{look_id}: uses the accent colour but has none")
+        sidebar_body = knobs["body"].startswith("sidebar")
+        if (knobs["header"] == "sidebar" or knobs["colorUse"] == "sidebar") and not sidebar_body:
+            problems.append(f"{look_id}: sidebar header or colour without a sidebar")
+        if knobs["colorUse"] == "band" and knobs["header"] != "banner":
+            problems.append(f"{look_id}: band colour without a banner header")
         # A stored design naming the look and every knob comes back unchanged.
         stored = {"look": look_id, **{k: v for k, v in knobs.items() if v is not None}}
         if normalize_design(stored) != stored:
             problems.append(f"{look_id}: design cleaning changes it")
-    ids = list(looks)
-    for i, a in enumerate(ids):
-        for b in ids[i + 1:]:
-            differ = sum(looks[a][k] != looks[b][k] for k in templates.BASE_LOOK)
-            if differ < 3:
-                problems.append(f"{a} and {b} differ on only {differ} knobs")
-    if len(ids) < 20:
-        problems.append(f"only {len(ids)} looks")
+    gallery = list(templates.GALLERY_LOOK_IDS)
+    for i, a in enumerate(gallery):
+        for b in gallery[i + 1:]:
+            differ = sum(looks[a][k] != looks[b][k] for k in templates.STRUCTURAL_KNOBS)
+            if differ < 2:
+                problems.append(f"{a} and {b} differ in layout on only {differ} of {templates.STRUCTURAL_KNOBS}")
+    if len(gallery) < 8:
+        problems.append(f"only {len(gallery)} gallery looks")
+    if "classic" not in gallery:
+        problems.append("Classic is not in the gallery")
     if normalize_design({"look": "no-such-look", "headingStyle": "wavy"}):
         problems.append("an unknown look or knob value was kept")
-    return _report(f"looks: {len(ids)} sound and distinct", problems)
-
+    return _report(f"looks: {len(gallery)} gallery looks, distinct in layout", problems)
 
 def test_hindi_numbers() -> bool:
     """Hindi and Hinglish stories keep their true facts; invented numbers are still caught."""
@@ -5119,8 +5132,8 @@ def test_templates_auto_and_retired() -> bool:
         problems.append(f"career-changer look lost: {creative}")
     # A look the person picked survives a later retired-template move.
     picked_look = make(templateId="creative")
-    picked_look["resume"]["design"] = {"look": "slate"}
-    if normalize_payload(picked_look)["resume"]["design"].get("look") != "slate":
+    picked_look["resume"]["design"] = {"look": "timeline"}
+    if normalize_payload(picked_look)["resume"]["design"].get("look") != "timeline":
         problems.append("a picked look was replaced")
     # A heading the person typed wins over the retired template's.
     own = make(templateId="india-private")
