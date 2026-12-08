@@ -3,7 +3,7 @@ import type { ResumeItem, ResumePayload, ResumeProject } from '../../types/resum
 import { activeProjects, activeVariantView } from '../../types/resume'
 import { templateById } from '../../templates/templates'
 import { blockTitle, isCustomSection, moveInList, pageBlocks } from '../../editor/blocks'
-import { designOf, pageKnobs, paperStyle, printPageCss } from '../../editor/design'
+import { bleedOf, designOf, pageKnobs, paperStyle, printPageCss } from '../../editor/design'
 import { DEFAULT_SIDEBAR, lookOf } from '../../templates/looks'
 import { ChipList } from '../../editor/ChipList'
 import { Editable } from '../../editor/Editable'
@@ -23,6 +23,8 @@ type Props = {
   variantId?: string | null
   /** When given (and no variant is shown), text can be typed on the page. */
   editing?: PageEditing
+  /** A small picture (look gallery): adds no print rules of its own. */
+  thumbnail?: boolean
 }
 
 type Ctx = { payload: ResumePayload; editing?: PageEditing; section: string; item: ResumeItem }
@@ -293,7 +295,7 @@ function EntryView({ ctx, index, count }: { ctx: Ctx; index: number; count: numb
   )
 }
 
-export function ResumePreview({ payload, variantId = null, editing: editingProp }: Props) {
+export function ResumePreview({ payload, variantId = null, editing: editingProp, thumbnail = false }: Props) {
   const { basics, sections } = payload.inventory
   const view = activeVariantView(payload, variantId)
   // A variant is a saved tailored copy; it is shown read-only.
@@ -510,7 +512,7 @@ export function ResumePreview({ payload, variantId = null, editing: editingProp 
           {contact.map((value, index) => (
             <span key={value}>
               {index > 0 && <span className="resume-sep"> · </span>}
-              {value}
+              {breakable(String(value))}
             </span>
           ))}
         </p>
@@ -544,7 +546,7 @@ export function ResumePreview({ payload, variantId = null, editing: editingProp 
       style={paperCss}
       {...paperData}
     >
-      <style>{`@media print { ${printPageCss(design)} }`}</style>
+      {!thumbnail && <style>{`@media print { ${printPageCss(design, Boolean(bleedOf(knobs)))} }`}</style>}
       {!headerInSide && header}
 
       {side && (asideKeys.length > 0 || headerInSide) ? (
@@ -595,6 +597,19 @@ export function ResumePreview({ payload, variantId = null, editing: editingProp 
         </section>
       )}
     </div>
+  )
+}
+
+/** An email may wrap after the @ in a narrow column, never in the middle of a word. */
+function breakable(value: string): ReactNode {
+  const at = value.indexOf('@')
+  if (at < 0) return value
+  return (
+    <>
+      {value.slice(0, at + 1)}
+      <wbr />
+      {value.slice(at + 1)}
+    </>
   )
 }
 

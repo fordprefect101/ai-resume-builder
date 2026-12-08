@@ -1200,6 +1200,7 @@
   .resume-paper {
     min-height: 0;
     padding: 32px 26px;
+    --rs-margin: 26px !important;
   }
 }
 
@@ -1469,7 +1470,7 @@
 .resume-aside .resume-header .resume-contact > span > .resume-sep,
 .resume-aside .resume-header .resume-contact > .pe-sep { display: none; }
 .resume-aside .resume-header nav { flex-direction: column; gap: 2px; justify-content: flex-start; }
-.resume-aside .resume-header p { font-size: 0.9em; overflow-wrap: anywhere; }
+.resume-aside .resume-header p { font-size: 0.9em; overflow-wrap: break-word; }
 
 /* -- Name -- */
 .resume-paper[data-name-size="xlarge"] .resume-header h1 { font-size: 38px; letter-spacing: -0.01em; }
@@ -1524,10 +1525,45 @@
 }
 .resume-paper[data-color="stripe"] { border-top: 8px solid var(--rs-accent); }
 .resume-paper[data-color="stripe"] .resume-section > h2 { color: var(--rs-accent); }
-.resume-paper[data-color="sidebar"] .resume-aside {
-  padding: 18px 16px;
-  border: none;
-  background: color-mix(in srgb, var(--rs-accent) 9%, #fff);
+/* A tinted side panel runs the full height of every page and out to the paper edge:
+   the paper's own background draws it, so it also fills the margins and repeats on
+   each printed page. The boundary sits in the middle of the gap between columns. */
+.resume-paper[data-bleed] { --rs-tint: color-mix(in srgb, var(--rs-accent) 10%, #fff); }
+.resume-paper[data-bleed="left"] {
+  background: linear-gradient(to right, var(--rs-tint) 0 calc(var(--rs-margin) + (100% - 2 * var(--rs-margin)) * 0.31 + 13px), #fff 0);
+}
+.resume-paper[data-bleed="right"] {
+  background: linear-gradient(to right, #fff 0 calc(var(--rs-margin) + (100% - 2 * var(--rs-margin)) * 0.7 - 13px), var(--rs-tint) 0);
+}
+.resume-paper[data-bleed] .resume-aside { padding: 0; border: none; }
+@media print {
+  /* On paper: margins come back as padding on every page, and the panel is a fixed
+     layer, which the browser repeats on every printed page, full height. */
+  html,
+  body { background: #fff !important; }
+  .resume-paper[data-bleed] {
+    z-index: 0;
+    padding: var(--rs-margin) !important;
+    background: #fff !important;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  .resume-paper[data-bleed]::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    z-index: -1;
+    background: var(--rs-tint);
+  }
+  .resume-paper[data-bleed="left"]::before {
+    left: 0;
+    width: calc(var(--rs-margin) + (100% - 2 * var(--rs-margin)) * 0.31 + 13px);
+  }
+  .resume-paper[data-bleed="right"]::before {
+    left: calc(var(--rs-margin) + (100% - 2 * var(--rs-margin)) * 0.7 - 13px);
+    right: 0;
+  }
 }
 .resume-paper[data-color="sidebar"] .resume-aside .resume-section > h2,
 .resume-paper[data-color="sidebar"] .resume-aside .resume-header h1 { color: var(--rs-accent); }
@@ -1578,6 +1614,7 @@
 .resume-paper[data-body="heading-gutter"] .resume-section > h2 {
   grid-column: 1;
   grid-row: 1 / span 40;
+  align-self: start;
   margin: 1px 0 0;
   padding: 0;
   border: none;
@@ -1600,9 +1637,11 @@
 
 /* -- Entry -- */
 /* One line: title · company … date. */
+/* Inline text, so a long line wraps between words; the dot is tied to the title with a
+   no-break space, so it never starts a line on its own. */
 .resume-paper[data-entry="one-line"] .resume-item-heading { align-items: baseline; }
-.resume-paper[data-entry="one-line"] .resume-item-heading > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
-.resume-paper[data-entry="one-line"] .resume-item-heading > div > span::before { content: "· "; color: #9ca3af; }
+.resume-paper[data-entry="one-line"] .resume-item-heading > div { display: block; }
+.resume-paper[data-entry="one-line"] .resume-item-heading > div > span::before { content: "\00a0· "; color: #9ca3af; }
 
 /* Employer first: company (or school) in bold, the role under it. Jobs and education only. */
 .resume-paper[data-entry="company-first"] :is([data-section="experience"], [data-pe-section="experience"], [data-section="education"], [data-pe-section="education"]) > .resume-item-heading > div {
@@ -1620,7 +1659,11 @@
   font-style: italic;
 }
 
-/* Entries in a side column always stack: the column is too narrow for one line. */
+/* Entries in a side column always stack (the column is too narrow for one line) and
+   have no timeline. */
+.resume-paper[data-entry] .resume-aside .resume-item { padding-left: 0; }
+.resume-paper[data-entry] .resume-aside .resume-item::before,
+.resume-paper[data-entry] .resume-aside .resume-item::after { content: none; }
 .resume-paper .resume-aside .resume-item-heading > div { display: grid; }
 .resume-paper .resume-aside .resume-item-heading > div > span::before { content: none; }
 

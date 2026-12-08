@@ -26,7 +26,7 @@ const Thumb = memo(function Thumb({ payload, look }: { payload: ResumePayload; l
   return (
     <span className="pe-look-thumb" aria-hidden="true" inert>
       <span style={{ transform: `scale(${SCALE})` }}>
-        <ResumePreview payload={shown} />
+        <ResumePreview payload={shown} thumbnail />
       </span>
     </span>
   )

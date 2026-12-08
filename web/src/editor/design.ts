@@ -81,6 +81,7 @@ export function paperStyle(design: Design, knobs: Knobs): { style: CSSProperties
   const accent = knobs.accent
   const style: Record<string, string | number> = {
     padding: `${marginOf(design)}px`,
+    '--rs-margin': `${marginOf(design)}px`,
     fontSize: `${knobs.fontSize}pt`,
     lineHeight: knobs.lineHeight,
     '--rs-font': fontStack(knobs.font),
@@ -106,14 +107,27 @@ export function paperStyle(design: Design, knobs: Knobs): { style: CSSProperties
     'data-bullets': knobs.bullets,
     'data-dividers': knobs.dividers,
   }
+  const bleed = bleedOf(knobs)
+  if (bleed) data['data-bleed'] = bleed
   // A colour the person picked themselves colours the name, headings and lines too.
   if (design.accent) data['data-accent'] = 'set'
   return { style: style as CSSProperties, data }
 }
 
 /** @page rule for printing: same paper and margins as the page on screen. */
-export function printPageCss(design: Design): string {
-  return `@page { size: ${paperOf(design).css}; margin: ${marginOf(design)}px; }`
+/**
+ * @page rule for printing. A look with a full-bleed side panel prints with no page
+ * margin and puts the margin back as padding repeated on every page (styles/app.css),
+ * so the panel's colour runs to the paper edge. Page breaks fall in the same places.
+ */
+export function printPageCss(design: Design, bleed = false): string {
+  return `@page { size: ${paperOf(design).css}; margin: ${bleed ? 0 : marginOf(design)}px; }`
+}
+
+/** The side panel runs to the page edge: a tinted side column. */
+export function bleedOf(knobs: Knobs): 'left' | 'right' | null {
+  if (!knobs.accent || knobs.colorUse !== 'sidebar') return null
+  return knobs.body === 'sidebar-left' ? 'left' : knobs.body === 'sidebar-right' ? 'right' : null
 }
 
 /**
