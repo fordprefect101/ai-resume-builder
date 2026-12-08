@@ -20,7 +20,10 @@ if (!dir) {
 }
 if (pictures) mkdirSync(pictures, { recursive: true })
 
-const norm = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+// Letters and digits only: PDFs differ in where they put spaces (with letter spacing,
+// Chrome on Linux writes each letter of a heading as its own piece of text).
+const norm = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '')
+const firstWords = (text, n) => norm(text.split(/\s+/).slice(0, n).join(' '))
 
 /** Text of a PDF read line by line from the top, each line left to right. */
 async function readPdf(bytes) {
@@ -64,7 +67,7 @@ try {
     let at = 0
     let outOfOrder = null
     for (const piece of expected) {
-      const words = norm(piece).split(' ').slice(0, 6).join(' ')
+      const words = firstWords(piece, 6)
       const found = text.indexOf(words, at)
       if (found < 0) {
         outOfOrder = piece
