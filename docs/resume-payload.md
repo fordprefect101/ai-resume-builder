@@ -249,11 +249,13 @@ Point fields:
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `templateId` | string | One of the 7 in `api/templates.py` (same list as `web/src/templates/templates.ts`). |
+| `templateId` | string | The format: one of the 6 `formats` in `api/templates.json` (classic = General, us-one-page, student, uk-cv, india-govt, academic). The website and server both read that file. |
 | `templateChoice` | `"auto"` \| `"manual"` | `auto`: the server picks from the resume on every save (`choose_template`): publications → academic, no jobs → student, UK/Europe → uk-cv, US → us-one-page, else classic. `manual`: the person's pick, never changed. A resume saved before this existed with a `templateId` counts as manual. `PATCH /resume/{id}/template` with `"auto"` switches back. |
 | `templateReason` | string | Only while `auto`: why, in plain words, shown in the Design tab. |
 
-Retired templates (europass, software, legal and 11 more) are moved by `normalize_template` to the nearest kept one. Their summary label and headings go into `blockTitles`, their order into `blockOrder`, and their colour and font into `design`, unless the person already set them.
+A template is a **format** (what a market expects: lead sections, skills position, summary label, section names, personal details, declaration) plus a **look** (how the page appears). Looks are knob values in `api/templates.json` (`looks`, 24 of them, each listing only the knobs it changes from `base`); the look in use is `resume.design.look`, or the format's own look when that is missing. Any look works with any format.
+
+Retired templates (europass, software, legal and 11 more) are moved by `normalize_template` to the nearest kept one. Their summary label and headings go into `blockTitles`, their order into `blockOrder`, and their colour, font and look into `design`, unless the person already set them. `modern` is now the General format with the Modern look (summary still called "Profile").
 
 ## `resume` (view)
 
@@ -267,7 +269,7 @@ Retired templates (europass, software, legal and 11 more) are moved by `normaliz
 | `blockOrder` | string[] | no | The whole page order: section keys plus `summary` and `skills`. Set only after the person moves something; missing = the template's order. `sectionOrder` stays the real sections in the same order (a tool that reorders sections refills blockOrder's section slots). Code: `api/resume_layout.py` |
 | `hiddenBlocks` | string[] | no | Blocks hidden on this resume (`summary`, `skills` or a section key). Content stays saved |
 | `blockTitles` | object | no | Headings the person typed, by block key. They win over the template's names; empty text = back to the default |
-| `design` | object | no | Design tab settings, cleaned by `api/design.py`: `layout` (classic, clean, compact), `font` (helvetica, geist, georgia), `fontSize` 9-12 pt, `lineHeight` 1.1-1.6, `sectionGap` 2-20 px, `margin` 24-80 px, `paper` (a4, letter), `headerAlign` (center, left), `accent` (#rrggbb). Missing values = the layout's default; older records have no `design` |
+| `design` | object | no | Design tab settings, cleaned by `api/design.py`: `look` (a look id), `fontSize` 9-12 pt, `lineHeight` 1.1-1.6, `sectionGap` 2-28 px, `margin` 24-80 px, `paper` (a4, letter), `accent` (#rrggbb), `layout` (old, unused), and any look knob from `knobs` in `api/templates.json` (`font`, `headerAlign`, `density`, `nameSize`, `nameCase`, `nameColor`, `headerRule`, `headingStyle`, `headingColor`, `dates`, `bullets`, `dividers`, `columns`). Knobs set here sit on top of the look; missing values = the look's. Picking a look in the Design tab clears the other knobs (paper size stays). Older records have no `design` |
 
 **Formatting marks** (`api/formatting.py`): `**bold**`, `*italic*`, `++underline++`, `[label](https://link)`. Only http(s) and mailto links are kept. A literal `\`, `*`, `+`, `[` or `]` is escaped with a backslash. Use `plain_text()` before sending text to AI or matching it.
 

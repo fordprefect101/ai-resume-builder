@@ -3,7 +3,8 @@ import type { ResumeItem, ResumePayload, ResumeProject } from '../../types/resum
 import { activeProjects, activeVariantView } from '../../types/resume'
 import { templateById } from '../../templates/templates'
 import { blockTitle, isCustomSection, moveInList, pageBlocks } from '../../editor/blocks'
-import { designOf, paperStyle, printPageCss } from '../../editor/design'
+import { designOf, pageKnobs, paperStyle, printPageCss } from '../../editor/design'
+import { SIDEBAR_SECTIONS } from '../../templates/looks'
 import { ChipList } from '../../editor/ChipList'
 import { Editable } from '../../editor/Editable'
 import type { PageEditing } from '../../editor/editing'
@@ -474,16 +475,18 @@ export function ResumePreview({ payload, variantId = null, editing: editingProp 
     )
   }
 
-  const sidebar = template.sidebar ?? []
+  const design = designOf(payload)
+  const knobs = pageKnobs(payload, design)
+  const { style: paperCss, data: paperData } = paperStyle(design, knobs)
+  const sidebar = knobs.columns === 'one' ? [] : SIDEBAR_SECTIONS
   const asideKeys = visible.filter((key) => sidebar.includes(key))
   const mainKeys = visible.filter((key) => !sidebar.includes(key))
-
-  const design = designOf(payload)
-  const { style: paperCss, data: paperData } = paperStyle(design)
+  const aside = <aside className="resume-aside">{renderColumn(asideKeys)}</aside>
+  const main = <div className="resume-main">{renderColumn(mainKeys)}</div>
 
   return (
     <div
-      className={`resume-paper tpl-${template.id}${editing ? ' pe-page' : ''}`}
+      className={`resume-paper${editing ? ' pe-page' : ''}`}
       data-template={template.id}
       aria-label="Live resume preview"
       style={paperCss}
@@ -514,9 +517,19 @@ export function ResumePreview({ payload, variantId = null, editing: editingProp 
       )}
 
       {asideKeys.length > 0 ? (
-        <div className="resume-columns">
-          <aside className="resume-aside">{renderColumn(asideKeys)}</aside>
-          <div className="resume-main">{renderColumn(mainKeys)}</div>
+        // A side column on the right comes after the main story in reading order too.
+        <div className="resume-columns" data-side={knobs.columns}>
+          {knobs.columns === 'right' ? (
+            <>
+              {main}
+              {aside}
+            </>
+          ) : (
+            <>
+              {aside}
+              {main}
+            </>
+          )}
         </div>
       ) : (
         renderColumn(mainKeys)

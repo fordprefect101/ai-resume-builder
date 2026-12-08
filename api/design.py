@@ -1,7 +1,9 @@
 """
 Per-resume design settings (resume.design), chosen in the Design tab.
 
-Every value is optional; a missing value means the layout's default. Unknown keys
+Every value is optional; a missing value means the look's value. `look` names one of
+the looks in templates.json (none: the format's own). Every look knob can also be set
+here on its own, which is how a person's changes sit on top of a look. Unknown keys
 and out-of-range values are dropped or clamped, so a stored design is always safe
 to render.
 """
@@ -10,17 +12,24 @@ from __future__ import annotations
 
 import re
 
+from templates import KNOBS, LOOK_IDS
+
 LAYOUTS = ("classic", "clean", "compact")
-FONTS = ("helvetica", "geist", "georgia")
+FONTS = tuple(KNOBS["font"])
 PAPERS = ("a4", "letter")
-ALIGNS = ("center", "left")
+ALIGNS = tuple(KNOBS["headerAlign"])
 _RANGES = {
     "fontSize": (9.0, 12.0),  # points
     "lineHeight": (1.1, 1.6),
-    "sectionGap": (2.0, 20.0),  # px between sections
+    "sectionGap": (2.0, 28.0),  # px between sections
     "margin": (24.0, 80.0),  # px page margin (96 px = 1 inch)
 }
-_CHOICES = {"layout": LAYOUTS, "font": FONTS, "paper": PAPERS, "headerAlign": ALIGNS}
+_CHOICES = {
+    "layout": LAYOUTS,
+    "paper": PAPERS,
+    "look": LOOK_IDS,
+    **{key: tuple(values) for key, values in KNOBS.items()},
+}
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 # Readability floor for "Fit to one page": text never goes below this size.

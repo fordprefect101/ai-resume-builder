@@ -1,34 +1,30 @@
 import type { CSSProperties } from 'react'
 import type { ResumePayload } from '../types/resume'
+import { fontStack, knobsOf, lookOf, type Knobs } from '../templates/looks'
 
-/** Design tab settings (api/design.py cleans the same keys and ranges). */
-export type Design = {
-  font?: 'helvetica' | 'geist' | 'georgia'
-  fontSize?: number
-  lineHeight?: number
-  sectionGap?: number
+export { FONTS } from '../templates/looks'
+
+/**
+ * Design tab settings (api/design.py cleans the same keys and ranges). `look` picks a
+ * look; every other key is a knob of the look that the person changed on top of it.
+ */
+export type Design = Partial<Omit<Knobs, 'accent'>> & {
+  look?: string
+  accent?: string
   margin?: number
   paper?: 'a4' | 'letter'
-  headerAlign?: 'center' | 'left'
-  accent?: string
 }
 
 export const RANGES = {
   fontSize: { min: 9, max: 12, step: 0.5, unit: 'pt' },
   lineHeight: { min: 1.1, max: 1.6, step: 0.05, unit: '' },
-  sectionGap: { min: 2, max: 20, step: 1, unit: 'px' },
+  sectionGap: { min: 2, max: 28, step: 1, unit: 'px' },
   margin: { min: 24, max: 80, step: 2, unit: 'px' },
 } as const
 
 /** What a missing value means. The page and the PDF use the same numbers. */
 export const DEFAULT_MARGIN = 56
-export const DEFAULT_GAP = 16
-
-export const FONTS: Array<[NonNullable<Design['font']>, string, string]> = [
-  ['helvetica', 'Helvetica', "'Helvetica Neue', Helvetica, Arial, sans-serif"],
-  ['geist', 'Geist', "Geist, 'Helvetica Neue', Arial, sans-serif"],
-  ['georgia', 'Georgia', "Georgia, 'Times New Roman', serif"],
-]
+export const DEFAULT_GAP = 18
 
 /** Dark enough to read on white and to survive a black-and-white print. */
 export const ACCENTS: Array<[string, string]> = [
@@ -50,6 +46,11 @@ export function designOf(payload: ResumePayload): Design {
   return (payload.resume.design ?? {}) as Design
 }
 
+/** Every knob on the page: the look's, with the person's changes on top. */
+export function pageKnobs(payload: ResumePayload, design: Design = designOf(payload)): Knobs {
+  return knobsOf(lookOf(payload, design.look ?? null), design)
+}
+
 export function paperOf(design: Design) {
   return PAPER[design.paper ?? 'a4']
 }
@@ -66,23 +67,40 @@ export function contrastOnWhite(hex: string): number {
   return 1.05 / (lum + 0.05)
 }
 
-/** Inline style and data attributes that put the design on the paper. */
-export function paperStyle(design: Design): { style: CSSProperties; data: Record<string, string> } {
-  const style: Record<string, string | number> = { padding: `${marginOf(design)}px` }
-  const data: Record<string, string> = { 'data-paper': design.paper ?? 'a4' }
-  if (design.fontSize) style.fontSize = `${design.fontSize}pt`
-  if (design.lineHeight) style.lineHeight = design.lineHeight
-  if (design.font) style.fontFamily = FONTS.find(([id]) => id === design.font)?.[2] ?? ''
-  if (design.sectionGap !== undefined) {
-    style['--rs-gap'] = `${design.sectionGap}px`
-    data['data-gap'] = 'set'
+/**
+ * Inline style and data attributes that put the look and the design on the paper.
+ * styles/app.css ("Looks") draws each data attribute; numbers go in as CSS values.
+ */
+export function paperStyle(design: Design, knobs: Knobs): { style: CSSProperties; data: Record<string, string> } {
+  const accent = knobs.accent
+  const style: Record<string, string | number> = {
+    padding: `${marginOf(design)}px`,
+    fontSize: `${knobs.fontSize}pt`,
+    lineHeight: knobs.lineHeight,
+    '--rs-font': fontStack(knobs.font),
+    '--rs-gap': `${knobs.sectionGap}px`,
   }
-  if (design.accent) {
-    style['--tpl-accent'] = design.accent
-    style['--rs-accent'] = design.accent
-    data['data-accent'] = 'set'
+  if (accent) {
+    style['--rs-accent'] = accent
+    style['--rs-link'] = accent
   }
-  if (design.headerAlign) data['data-align'] = design.headerAlign
+  const data: Record<string, string> = {
+    'data-paper': design.paper ?? 'a4',
+    'data-align': knobs.headerAlign,
+    'data-density': knobs.density,
+    'data-name-size': knobs.nameSize,
+    'data-name-case': knobs.nameCase,
+    'data-name-color': accent ? knobs.nameColor : 'ink',
+    'data-header-rule': knobs.headerRule,
+    'data-heading': knobs.headingStyle,
+    'data-heading-color': accent ? knobs.headingColor : 'ink',
+    'data-dates': knobs.dates,
+    'data-bullets': knobs.bullets,
+    'data-dividers': knobs.dividers,
+    'data-columns': knobs.columns,
+  }
+  // A colour the person picked themselves colours the name, headings and lines too.
+  if (design.accent) data['data-accent'] = 'set'
   return { style: style as CSSProperties, data }
 }
 

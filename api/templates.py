@@ -1,49 +1,62 @@
-"""Resume templates. The layouts live in web/src/templates/templates.ts.
+"""Resume templates. A template is a format plus a look, both defined as data in
+templates.json, which the website reads too (one file, so the two never drift).
 
-TEMPLATE_IDS must match that file (evals/run_evals.py checks it). A template only changes
-how the resume is laid out, so the server knows little about each one: which sections
-lead, where skills sit, and what the summary is called. That is enough to:
+- A format is what a market expects: which sections lead, where skills sit, what the
+  summary is called. `templateId` on the payload is the format.
+- A look is how the page appears: a set of knob values. It is stored as
+  `resume.design.look` (design.py cleans it); with no look the format's own is used.
 
-- choose a template for the person automatically (until they pick one themselves), and
-- move resumes off the templates that were retired, keeping their headings, order,
-  colour and font so the page reads the same.
+The server uses this to choose a format automatically (until the person picks one) and
+to move resumes off retired templates, keeping their headings, order, colour, font and
+look so the page reads the same.
 """
 
 from __future__ import annotations
 
+import json
 import re
+from pathlib import Path
 
-# id -> (lead sections, skills position, summary label). Same values as templates.ts.
+DATA = json.loads((Path(__file__).parent / "templates.json").read_text())
+
+# format id -> (lead sections, skills position, summary label).
 TEMPLATES: dict[str, tuple[tuple[str, ...], str, str]] = {
-    "classic": ((), "top", "Summary"),
-    "modern": ((), "top", "Profile"),
-    "us-one-page": ((), "bottom", "Summary"),
-    "student": (("education", "projects"), "top", "Career objective"),
-    "uk-cv": ((), "top", "Personal statement"),
-    "india-govt": (("education", "experience"), "bottom", "Career objective"),
-    "academic": (("education", "publications", "experience", "achievements"), "bottom", "Research interests"),
+    f["id"]: (tuple(f["leadSections"]), f["skillsPosition"], f["summaryLabel"]) for f in DATA["formats"]
 }
 TEMPLATE_IDS = tuple(TEMPLATES)
 DEFAULT_TEMPLATE_ID = "classic"
+FORMAT_LOOK = {f["id"]: f["look"] for f in DATA["formats"]}
+LOOK_IDS = tuple(look["id"] for look in DATA["looks"])
+KNOBS: dict[str, list[str]] = DATA["knobs"]
+BASE_LOOK: dict = DATA["base"]
+
+
+def look_knobs(look_id: str) -> dict:
+    """Every knob value of a look (base values filled in)."""
+    look = next(item for item in DATA["looks"] if item["id"] == look_id)
+    return {**BASE_LOOK, **{k: v for k, v in look.items() if k in BASE_LOOK}}
+
 
 # Retired templates: where each now goes, and what it looked like, so nothing the person
-# saw is lost. (new id, lead sections, skills position, summary label, headings, accent, font)
-RETIRED: dict[str, tuple[str, tuple[str, ...], str, str, dict[str, str], str | None, str | None]] = {
-    "europass": ("uk-cv", ("experience", "education", "languages"), "bottom", "About me", {}, "#1e3a8a", None),
-    "career-changer": ("modern", ("projects", "volunteering", "certifications"), "top", "Profile", {}, "#7c3aed", None),
-    "software": ("classic", ("experience", "projects"), "top", "Summary", {}, "#334155", None),
-    "sales": ("classic", ("experience", "achievements"), "bottom", "Profile", {}, "#b45309", None),
-    "finance": ("classic", ("experience", "certifications", "education"), "bottom", "Summary", {}, None, "georgia"),
-    "marketing": ("modern", ("experience", "projects"), "top", "Profile", {}, "#be185d", None),
-    "consulting": ("classic", ("experience", "education", "achievements"), "bottom", "Summary", {}, None, "georgia"),
-    "healthcare": ("classic", ("certifications", "experience", "education"), "bottom", "Profile", {}, "#0e7490", None),
-    "teaching": ("classic", ("experience", "education", "certifications"), "bottom", "Teaching profile", {}, "#15803d", "georgia"),
-    "data": ("classic", ("experience", "projects", "certifications"), "top", "Summary", {}, "#4338ca", None),
-    "india-private": ("classic", (), "top", "Summary", {"languages": "Languages known"}, "#9a3412", None),
+# saw is lost. (new format, lead sections, skills position, summary label, headings,
+# accent, font, look)
+RETIRED: dict[str, tuple[str, tuple[str, ...], str, str, dict[str, str], str | None, str | None, str | None]] = {
+    "modern": ("classic", (), "top", "Profile", {}, None, None, "modern"),
+    "europass": ("uk-cv", ("experience", "education", "languages"), "bottom", "About me", {}, "#1e3a8a", None, None),
+    "career-changer": ("classic", ("projects", "volunteering", "certifications"), "top", "Profile", {}, "#7c3aed", None, "modern"),
+    "software": ("classic", ("experience", "projects"), "top", "Summary", {}, "#334155", None, None),
+    "sales": ("classic", ("experience", "achievements"), "bottom", "Profile", {}, "#b45309", None, None),
+    "finance": ("classic", ("experience", "certifications", "education"), "bottom", "Summary", {}, None, "georgia", None),
+    "marketing": ("classic", ("experience", "projects"), "top", "Profile", {}, "#be185d", None, "modern"),
+    "consulting": ("classic", ("experience", "education", "achievements"), "bottom", "Summary", {}, None, "georgia", None),
+    "healthcare": ("classic", ("certifications", "experience", "education"), "bottom", "Profile", {}, "#0e7490", None, None),
+    "teaching": ("classic", ("experience", "education", "certifications"), "bottom", "Teaching profile", {}, "#15803d", "georgia", None),
+    "data": ("classic", ("experience", "projects", "certifications"), "top", "Summary", {}, "#4338ca", None, None),
+    "india-private": ("classic", (), "top", "Summary", {"languages": "Languages known"}, "#9a3412", None, None),
     "legal": ("classic", ("experience", "education", "certifications", "publications"), "bottom", "Profile",
-              {"certifications": "Bar admissions and licences"}, None, "georgia"),
-    "hospitality": ("classic", ("experience", "languages", "certifications"), "top", "About me", {}, "#c2410c", None),
-    "creative": ("modern", ("experience", "projects"), "top", "Profile", {}, "#0f172a", None),
+              {"certifications": "Bar admissions and licences"}, None, "georgia", None),
+    "hospitality": ("classic", ("experience", "languages", "certifications"), "top", "About me", {}, "#c2410c", None, None),
+    "creative": ("classic", ("experience", "projects"), "top", "Profile", {}, "#0f172a", None, "modern"),
 }
 
 # Where a location points to a market with its own expected format.
@@ -98,7 +111,7 @@ def _page_blocks(section_order: list[str], lead: tuple[str, ...], skills: str) -
 
 
 def _migrate(payload: dict, old: str) -> dict:
-    new, lead, skills, summary_label, headings, accent, font = RETIRED[old]
+    new, lead, skills, summary_label, headings, accent, font, look = RETIRED[old]
     resume = dict(payload.get("resume") or {})
     titles = dict(resume.get("blockTitles") or {})
     new_lead, new_skills, new_summary = TEMPLATES[new]
@@ -118,6 +131,8 @@ def _migrate(payload: dict, old: str) -> dict:
         design["accent"] = accent
     if font and not design.get("font"):
         design["font"] = font
+    if look and not design.get("look"):
+        design["look"] = look
     if design:
         resume["design"] = design
     return {**payload, "templateId": new, "templateChoice": "manual", "resume": resume}

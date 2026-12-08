@@ -1,17 +1,19 @@
 import { useState, type RefObject } from 'react'
 import type { ResumePayload } from '../types/resume'
 import { TEMPLATES, templateById } from '../templates/templates'
+import { lookOf, type Knobs } from '../templates/looks'
 import {
   ACCENTS,
   contrastOnWhite,
-  DEFAULT_GAP,
   DEFAULT_MARGIN,
   FONTS,
   measurePages,
+  pageKnobs,
   paperStyle,
   RANGES,
   type Design,
 } from './design'
+import { LookGallery } from './LookGallery'
 
 type Props = {
   payload: ResumePayload
@@ -28,11 +30,14 @@ type Props = {
 
 type NumKey = 'fontSize' | 'lineHeight' | 'sectionGap' | 'margin'
 
-const DEFAULT_SHOWN: Record<NumKey, number> = {
-  fontSize: 10.5,
-  lineHeight: 1.4,
-  sectionGap: DEFAULT_GAP,
-  margin: DEFAULT_MARGIN,
+/** What a slider shows when the person has not moved it: the look's own value. */
+function lookDefaults(knobs: Knobs): Record<NumKey, number> {
+  return {
+    fontSize: knobs.fontSize,
+    lineHeight: knobs.lineHeight,
+    sectionGap: knobs.sectionGap,
+    margin: DEFAULT_MARGIN,
+  }
 }
 
 function shown(key: NumKey, value: number): string {
@@ -43,12 +48,11 @@ function shown(key: NumKey, value: number): string {
 }
 
 /** Put a design on the paper element directly (used while fitting, before saving). */
-function applyToPaper(paper: HTMLElement, design: Design) {
-  const { style, data } = paperStyle(design)
-  for (const prop of ['font-size', 'line-height', 'font-family', '--rs-gap', '--tpl-accent', '--rs-accent']) {
+function applyToPaper(paper: HTMLElement, payload: ResumePayload, design: Design) {
+  const { style, data } = paperStyle(design, pageKnobs(payload, design))
+  for (const prop of ['font-size', 'line-height', '--rs-font', '--rs-gap', '--rs-accent', '--rs-link']) {
     paper.style.removeProperty(prop)
   }
-  paper.removeAttribute('data-gap')
   paper.removeAttribute('data-accent')
   for (const [key, value] of Object.entries(style)) {
     if (key.startsWith('--')) paper.style.setProperty(key, String(value))
@@ -65,6 +69,15 @@ export function DesignPanel({ payload, design, pages, disabled, pageRef, onPrevi
   const [fitMessage, setFitMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const template = templateById(payload.templateId)
   const auto = payload.templateChoice === 'auto'
+  const look = lookOf(payload, design.look ?? null)
+  const DEFAULT_SHOWN = lookDefaults(pageKnobs(payload, design))
+
+  /** Picking a look starts it fresh: the person's own changes go, the paper size stays. */
+  function pickLook(id: string) {
+    setFitMessage(null)
+    const keep: Design = design.paper ? { paper: design.paper } : {}
+    void onSave(id === template.look ? keep : { ...keep, look: id }, true)
+  }
 
   const slider = (key: NumKey, label: string) => {
     const range = RANGES[key]
@@ -105,7 +118,7 @@ export function DesignPanel({ payload, design, pages, disabled, pageRef, onPrevi
       while (count > 1 && value + step >= min - 1e-9) {
         value = Math.round((value + step) * 100) / 100
         d[key] = value
-        applyToPaper(paper, d)
+        applyToPaper(paper, payload, d)
         count = measurePages(paper, d).count
       }
       if (count === 1) break
@@ -116,7 +129,7 @@ export function DesignPanel({ payload, design, pages, disabled, pageRef, onPrevi
       return
     }
     // Squeezing to the smallest size still isn't enough: change nothing.
-    applyToPaper(paper, design)
+    applyToPaper(paper, payload, design)
     setFitMessage({
       ok: false,
       text: `Even at the smallest readable size (9 pt) this needs ${count} pages, so nothing was changed. Hide an older entry or a few bullets (Edit tab), then try again.`,
@@ -129,9 +142,9 @@ export function DesignPanel({ payload, design, pages, disabled, pageRef, onPrevi
   return (
     <div className="pe-panel pe-design">
       <section className="pe-design-group">
-        <h2 className="pe-panel-heading">Template</h2>
+        <h2 className="pe-panel-heading">Format</h2>
         <select
-          aria-label="Template"
+          aria-label="Format"
           value={auto ? 'auto' : template.id}
           disabled={disabled}
           onChange={(event) => onTemplateChange(event.target.value)}
@@ -164,33 +177,44 @@ export function DesignPanel({ payload, design, pages, disabled, pageRef, onPrevi
       </section>
 
       <section className="pe-design-group">
+        <h2 className="pe-panel-heading">Look</h2>
+        <p className="pe-panel-note">
+          <b>{look.name}</b>. {look.description}
+        </p>
+        {pageKnobs(payload, design).columns !== 'one' && (
+          <p className="pe-note-warn">
+            Some screening software reads a side column out of order. For online applications, a one-column look is
+            safer.
+          </p>
+        )}
+        <LookGallery
+          payload={payload}
+          current={look.id}
+          formatLook={template.look}
+          disabled={disabled}
+          onPick={pickLook}
+        />
+      </section>
+
+      <section className="pe-design-group">
         <h2 className="pe-panel-heading">Text</h2>
-        <div className="pe-seg" role="radiogroup" aria-label="Font">
-          <button
-            type="button"
-            role="radio"
-            aria-checked={!design.font}
-            className={!design.font ? 'is-on' : undefined}
-            disabled={disabled}
-            onClick={() => void onSave({ ...design, font: undefined }, true)}
-          >
-            Template’s
-          </button>
-          {FONTS.map(([id, label, stack]) => (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={design.font === id}
-              className={design.font === id ? 'is-on' : undefined}
-              style={{ fontFamily: stack }}
-              disabled={disabled}
-              onClick={() => void onSave({ font: id })}
-            >
+        <select
+          aria-label="Font"
+          value={design.font ?? ''}
+          disabled={disabled}
+          onChange={(event) =>
+            event.target.value
+              ? void onSave({ font: event.target.value as Design['font'] })
+              : void onSave({ ...design, font: undefined }, true)
+          }
+        >
+          <option value="">Look’s font ({FONTS.find(([id]) => id === pageKnobs(payload, { ...design, font: undefined }).font)?.[1]})</option>
+          {FONTS.map(([id, label]) => (
+            <option key={id} value={id}>
               {label}
-            </button>
+            </option>
           ))}
-        </div>
+        </select>
         {slider('fontSize', 'Size')}
         {slider('sectionGap', 'Space between sections')}
       </section>
@@ -203,8 +227,8 @@ export function DesignPanel({ payload, design, pages, disabled, pageRef, onPrevi
             role="radio"
             aria-checked={!accent}
             className={`pe-swatch pe-swatch-none${!accent ? ' is-on' : ''}`}
-            title="Template’s colour"
-            aria-label="Template’s colour"
+            title="Look’s colour"
+            aria-label="Look’s colour"
             disabled={disabled}
             onClick={() => void onSave({ ...design, accent: undefined }, true)}
           />
@@ -279,7 +303,7 @@ export function DesignPanel({ payload, design, pages, disabled, pageRef, onPrevi
                 <button
                   key={align}
                   type="button"
-                  className={design.headerAlign === align ? 'is-on' : undefined}
+                  className={(design.headerAlign ?? look.headerAlign ?? 'center') === align ? 'is-on' : undefined}
                   disabled={disabled}
                   onClick={() => void onSave({ headerAlign: align })}
                 >
@@ -294,10 +318,10 @@ export function DesignPanel({ payload, design, pages, disabled, pageRef, onPrevi
             disabled={disabled}
             onClick={() => {
               setFitMessage(null)
-              void onSave({}, true)
+              void onSave({ ...(design.look ? { look: design.look } : {}), ...(design.paper ? { paper: design.paper } : {}) }, true)
             }}
           >
-            Reset design to the template’s
+            Undo my changes to the look
           </button>
         </div>
       </details>

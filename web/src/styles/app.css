@@ -969,12 +969,14 @@
   background: #fff;
   box-shadow: var(--shadow);
   color: #1f2937;
-  font-family: var(--font-resume);
+  font-family: var(--rs-font, var(--font-resume));
   font-size: 10.5pt;
   line-height: 1.4;
+  /* No "fi"/"fl" ligatures: in a PDF they come back as one odd character, so a screening
+     tool reads "Certified" as "Certi ed" (found by look-check.mjs). */
+  font-variant-ligatures: no-common-ligatures;
 }
 .resume-paper[data-paper="letter"] { width: min(816px, 100%); min-height: 1056px; }
-.resume-paper[data-gap] .resume-section { margin-top: var(--rs-gap) !important; }
 .resume-paper[data-accent] .resume-section > h2 { color: var(--rs-accent); border-bottom-color: var(--rs-accent); }
 .resume-paper[data-accent] .resume-header { border-bottom-color: var(--rs-accent); }
 .resume-paper[data-accent] .resume-header a,
@@ -993,7 +995,7 @@
 .resume-header h1 {
   margin: 0 0 6px;
   color: #111827;
-  font-family: var(--font-resume);
+  font-family: var(--rs-font, var(--font-resume));
   font-size: 30px;
   font-weight: 700;
   letter-spacing: 0.01em;
@@ -1011,12 +1013,12 @@
 }
 
 .resume-header a {
-  color: #1d4ed8;
+  color: var(--rs-link, #1d4ed8);
   text-decoration: none;
 }
 
 .resume-section {
-  margin-top: 18px;
+  margin-top: var(--rs-gap, 18px);
 }
 
 .resume-section > h2 {
@@ -1024,8 +1026,8 @@
   padding-bottom: 3px;
   border-bottom: 1px solid #9ca3af;
   color: #111827;
-  font-family: var(--font-resume);
-  font-size: 13px;
+  font-family: var(--rs-font, var(--font-resume));
+  font-size: var(--rs-h2, 13px);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1360,104 +1362,6 @@
   color: var(--muted);
 }
 
-/* ---- Templates. Classic is the base look above; each block changes only what differs. ---- */
-.tpl-modern {
-  --tpl-accent: #0f766e;
-  font-family: 'Helvetica Neue', Arial, sans-serif;
-}
-
-.tpl-modern .resume-header {
-  border-bottom: none;
-  text-align: left;
-}
-
-.tpl-modern .resume-header h1 {
-  color: var(--tpl-accent);
-  font-size: 28px;
-}
-
-.tpl-modern .resume-header nav {
-  justify-content: flex-start;
-}
-
-.tpl-modern .resume-header a {
-  color: var(--tpl-accent);
-}
-
-.tpl-modern .resume-section > h2 {
-  padding: 0 0 0 8px;
-  border-bottom: none;
-  border-left: 3px solid var(--tpl-accent);
-  color: var(--tpl-accent);
-  letter-spacing: 0.06em;
-}
-
-.tpl-us-one-page {
-  font-size: 10pt;
-  line-height: 1.32;
-}
-
-.tpl-us-one-page .resume-header {
-  padding-bottom: 8px;
-  border-bottom-width: 1px;
-}
-
-.tpl-us-one-page .resume-header h1 {
-  margin-bottom: 2px;
-  font-size: 24px;
-}
-
-.tpl-us-one-page .resume-section {
-  margin-top: 10px;
-}
-
-.tpl-us-one-page .resume-section > h2 {
-  margin-bottom: 5px;
-  font-size: 11.5px;
-}
-
-.tpl-us-one-page .resume-item {
-  margin-bottom: 7px;
-}
-
-.tpl-us-one-page .resume-item ul {
-  margin-top: 2px;
-}
-
-.tpl-student {
-  --tpl-accent: #1d4ed8;
-}
-
-.tpl-student .resume-header {
-  border-bottom: 3px double #1f2937;
-}
-
-.tpl-student .resume-section > h2 {
-  color: var(--tpl-accent);
-  border-bottom-color: var(--tpl-accent);
-}
-
-.tpl-uk-cv {
-  font-family: Georgia, 'Times New Roman', serif;
-  line-height: 1.55;
-}
-
-.tpl-uk-cv .resume-header {
-  border-bottom: 1px solid #1f2937;
-}
-
-.tpl-uk-cv .resume-section {
-  margin-top: 22px;
-}
-
-.tpl-uk-cv .resume-section > h2 {
-  border-bottom: none;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 14px;
-  letter-spacing: 0.02em;
-  text-transform: none;
-}
-
 .personal-details-form {
   display: grid;
   gap: var(--space-2);
@@ -1514,41 +1418,83 @@
   margin-top: 14px;
 }
 
-.tpl-india-govt {
-  font-family: 'Times New Roman', Georgia, serif;
-}
+/* ---- Looks (templates/looks.ts). Each knob value of a look arrives as a data attribute
+   on the page (editor/design.ts paperStyle); the base rules above are the Classic look,
+   and each rule here changes only what that knob value differs in. ---- */
+.resume-paper[data-name-size="medium"] .resume-header h1 { font-size: 28px; }
+.resume-paper[data-name-size="small"] .resume-header h1 { font-size: 24px; }
+.resume-paper[data-name-case="upper"] .resume-header h1 { text-transform: uppercase; }
+.resume-paper[data-name-color="accent"] .resume-header h1 { color: var(--rs-accent); }
 
-.tpl-india-govt .resume-header h1 {
-  font-family: 'Times New Roman', Georgia, serif;
-  text-transform: uppercase;
-}
+.resume-paper[data-header-rule="thin"] .resume-header { border-bottom-width: 1px; }
+.resume-paper[data-header-rule="double"] .resume-header { border-bottom: 3px double #1f2937; }
+.resume-paper[data-header-rule="none"] .resume-header { border-bottom: none; }
 
-.tpl-india-govt .resume-section > h2 {
-  font-family: 'Times New Roman', Georgia, serif;
+.resume-paper[data-heading="above"] .resume-section > h2 {
+  padding: 4px 0 0;
+  border-bottom: none;
+  border-top: 1px solid #9ca3af;
+}
+.resume-paper[data-heading="bar"] .resume-section > h2 {
+  padding: 0 0 0 8px;
+  border-bottom: none;
+  border-left: 3px solid currentColor;
+  letter-spacing: 0.06em;
+}
+.resume-paper[data-heading="band"] .resume-section > h2 {
   padding: 2px 6px;
   border-bottom: none;
   background: #e5e7eb;
 }
-
-.tpl-academic {
-  font-family: Georgia, 'Times New Roman', serif;
+.resume-paper[data-heading="caps"] .resume-section > h2 {
+  padding-bottom: 0;
+  border-bottom: none;
 }
-
-.tpl-academic .resume-header {
-  border-bottom: 1px solid #1f2937;
+.resume-paper[data-heading="plain"] { --rs-h2: 14px; }
+.resume-paper[data-heading="plain"] .resume-section > h2 {
+  border-bottom: none;
+  letter-spacing: 0.02em;
+  text-transform: none;
 }
-
-.tpl-academic .resume-header h1,
-.tpl-academic .resume-section > h2 {
-  font-family: Georgia, 'Times New Roman', serif;
-}
-
-.tpl-academic .resume-section > h2 {
+.resume-paper[data-heading="smallcaps"] { --rs-h2: 15px; }
+.resume-paper[data-heading="smallcaps"] .resume-section > h2 {
   border-bottom: none;
   font-variant: small-caps;
-  text-transform: none;
   letter-spacing: 0.04em;
-  font-size: 15px;
+  text-transform: none;
+}
+.resume-paper[data-heading-color="accent"] .resume-section > h2 {
+  color: var(--rs-accent);
+  border-color: var(--rs-accent);
+}
+
+.resume-paper[data-density="tight"] .resume-header { padding-bottom: 8px; }
+.resume-paper[data-density="tight"] .resume-header h1 { margin-bottom: 2px; }
+.resume-paper[data-density="tight"] .resume-section > h2 {
+  margin-bottom: 5px;
+  font-size: calc(var(--rs-h2, 13px) - 1.5px);
+}
+.resume-paper[data-density="tight"] .resume-item { margin-bottom: 7px; }
+.resume-paper[data-density="tight"] .resume-item ul { margin-top: 2px; }
+.resume-paper[data-density="tight"] .resume-item:last-child { margin-bottom: 0; }
+
+.resume-paper[data-dates="inline"] .resume-item-heading { justify-content: flex-start; }
+.resume-paper[data-dates="below"] .resume-item-heading { display: grid; gap: 0; }
+
+.resume-paper[data-bullets="dash"] .resume-item ul { list-style-type: "\2013  "; }
+.resume-paper[data-bullets="none"] .resume-item ul { padding-left: 0; list-style: none; }
+
+.resume-paper[data-dividers="line"] .resume-section + .resume-section {
+  padding-top: calc(var(--rs-gap, 18px) * 0.6);
+  border-top: 1px solid #e5e7eb;
+}
+
+.resume-columns[data-side="right"] { grid-template-columns: 1fr 30%; }
+.resume-columns[data-side="right"] .resume-aside {
+  padding-right: 0;
+  padding-left: 18px;
+  border-right: none;
+  border-left: 1px solid #e5e7eb;
 }
 
 .resume-columns {
@@ -1571,12 +1517,6 @@
 .resume-aside .resume-item-heading {
   display: grid;
   gap: 2px;
-}
-
-@media print {
-  .tpl-us-one-page {
-    font-size: 10pt;
-  }
 }
 
 /* "Continue with Google" in the login box (Google's button rules: white, the G mark, its words). */

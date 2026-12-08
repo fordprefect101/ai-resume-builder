@@ -650,3 +650,22 @@
 .pe-page .pe-improve li > button:focus-visible { border-color: var(--pe-accent); background: var(--pe-accent-soft); }
 .pe-page .pe-improve-actions { display: flex; gap: 14px; margin-top: 8px; }
 @media print { .pe-improve { display: none !important; } }
+
+/* Look gallery (Design tab): the person's own resume in each look, shrunk. */
+.pe-look-grid { display: grid; grid-template-columns: repeat(auto-fill, 116px); gap: 10px; }
+.pe-shell .pe-look {
+  display: flex; flex-direction: column; gap: 4px; padding: 0; border: none; background: none;
+  text-align: left; cursor: pointer; color: inherit; font: inherit;
+}
+.pe-look-thumb {
+  display: block; position: relative; width: 116px; height: 150px; overflow: hidden;
+  border: 1px solid var(--pe-line); border-radius: 6px; background: #fff;
+}
+.pe-look-thumb > span { position: absolute; top: 0; left: 0; width: 794px; transform-origin: top left; }
+.pe-look-thumb .resume-paper { box-shadow: none; }
+.pe-shell .pe-look:hover .pe-look-thumb { border-color: var(--pe-muted); }
+.pe-shell .pe-look.is-on .pe-look-thumb { border-color: var(--pe-accent); box-shadow: 0 0 0 2px var(--pe-accent-soft); }
+.pe-look-name { font-size: 12px; line-height: 1.3; }
+.pe-look-name small { color: var(--pe-muted); }
+.pe-shell .pe-look:focus-visible { outline: 2px solid var(--pe-accent); outline-offset: 2px; border-radius: 6px; }
+@media print { .pe-looks { display: none !important; } }

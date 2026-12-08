@@ -2183,31 +2183,90 @@ def test_career_fields_match() -> bool:
 
 
 def test_templates_match() -> bool:
-    """The website's templates and the server's allowed list are the same."""
+    """The website and the server read the same templates file, and it is well formed."""
     import templates
 
     web = (ROOT / "web" / "src" / "templates" / "templates.ts").read_text()
-    offered = re.findall(r"^\s+id: '([a-z0-9-]+)',", web, flags=re.MULTILINE)
+    looks_ts = (ROOT / "web" / "src" / "templates" / "looks.ts").read_text()
+    offered = list(templates.TEMPLATE_IDS)
     problems = []
-    if offered != list(templates.TEMPLATE_IDS):
-        problems.append(f"website={offered}, server={list(templates.TEMPLATE_IDS)}")
+    for name, text in (("templates.ts", web), ("looks.ts", looks_ts)):
+        if "from '../../../api/templates.json'" not in text:
+            problems.append(f"{name} does not read api/templates.json")
     if templates.DEFAULT_TEMPLATE_ID not in templates.TEMPLATE_IDS:
         problems.append("default template is not in the list")
-    if "DEFAULT_TEMPLATE_ID = 'classic'" not in web:
+    if f"DEFAULT_TEMPLATE_ID = '{templates.DEFAULT_TEMPLATE_ID}'" not in web:
         problems.append("the website's default differs")
+    for fmt in templates.DATA["formats"]:
+        if fmt["look"] not in templates.LOOK_IDS:
+            problems.append(f"format {fmt['id']} uses unknown look {fmt['look']}")
+    # Retired templates land on kept formats and looks.
+    for old, entry in templates.RETIRED.items():
+        if entry[0] not in templates.TEMPLATE_IDS or (entry[7] and entry[7] not in templates.LOOK_IDS):
+            problems.append(f"retired {old} points nowhere: {entry[0]}/{entry[7]}")
     # Every heading a template prints must be one the PDF import recognises, or a
     # re-uploaded resume would file that section under the one before it.
     import pdf_import
 
-    printed = set(re.findall(r"summaryLabel: '([^']+)'", web))
-    for block in re.findall(r"sectionTitles: \{([^}]*)\}", web):
-        printed |= set(re.findall(r"'([^']+)'(?=\s*[,}]|$)", block)) - {"languages", "experience", "achievements", "certifications"}
+    printed = {fmt["summaryLabel"] for fmt in templates.DATA["formats"]}
+    for fmt in templates.DATA["formats"]:
+        printed |= set((fmt.get("sectionTitles") or {}).values())
     for heading in sorted(printed):
         if heading.lower() not in pdf_import._HEADINGS:
             problems.append(f"the import does not know the heading {heading!r}")
     ok = not problems
     print(f"templates_match: {'PASS' if ok else 'FAIL'} (templates={len(offered)}, problems={problems})")
     return ok
+
+
+def _contrast_on_white(hex_colour: str) -> float:
+    rgb = [int(hex_colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+    return 1.05 / (0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2] + 0.05)
+
+
+def test_looks_are_sound() -> bool:
+    """Every look uses known knob values, reads well, and is not a near-copy of another."""
+    import templates
+    from design import _RANGES, normalize_design
+
+    problems = []
+    looks = {look_id: templates.look_knobs(look_id) for look_id in templates.LOOK_IDS}
+    if len(looks) != len(templates.DATA["looks"]):
+        problems.append("two looks share an id")
+    for look in templates.DATA["looks"]:
+        unknown = set(look) - set(templates.BASE_LOOK) - {"id", "name", "description"}
+        if unknown:
+            problems.append(f"{look['id']}: unknown knobs {sorted(unknown)}")
+        if not look.get("name") or not look.get("description"):
+            problems.append(f"{look['id']}: needs a name and a description")
+    for look_id, knobs in looks.items():
+        for key, allowed in templates.KNOBS.items():
+            if knobs[key] not in allowed:
+                problems.append(f"{look_id}: {key}={knobs[key]!r}")
+        for key, (low, high) in _RANGES.items():
+            if key in knobs and not low <= knobs[key] <= high:
+                problems.append(f"{look_id}: {key}={knobs[key]} outside {low}-{high}")
+        accent = knobs["accent"]
+        if accent is not None and _contrast_on_white(accent) < 4.5:
+            problems.append(f"{look_id}: accent {accent} is too light to read or print")
+        if accent is None and "accent" in (knobs["nameColor"], knobs["headingColor"]):
+            problems.append(f"{look_id}: uses the accent colour but has none")
+        # A stored design naming the look and every knob comes back unchanged.
+        stored = {"look": look_id, **{k: v for k, v in knobs.items() if v is not None}}
+        if normalize_design(stored) != stored:
+            problems.append(f"{look_id}: design cleaning changes it")
+    ids = list(looks)
+    for i, a in enumerate(ids):
+        for b in ids[i + 1:]:
+            differ = sum(looks[a][k] != looks[b][k] for k in templates.BASE_LOOK)
+            if differ < 3:
+                problems.append(f"{a} and {b} differ on only {differ} knobs")
+    if len(ids) < 20:
+        problems.append(f"only {len(ids)} looks")
+    if normalize_design({"look": "no-such-look", "headingStyle": "wavy"}):
+        problems.append("an unknown look or knob value was kept")
+    return _report(f"looks: {len(ids)} sound and distinct", problems)
 
 
 def test_hindi_numbers() -> bool:
@@ -5044,6 +5103,25 @@ def test_templates_auto_and_retired() -> bool:
         problems.append(f"legal order lost: {order}")
     if (resume.get("design") or {}).get("font") != "georgia":
         problems.append(f"legal font lost: {resume.get('design')}")
+    if (resume.get("design") or {}).get("look"):
+        problems.append("legal got a look it never had")
+    # Modern is now the General format in the Modern look, still called "Profile".
+    modern = normalize_payload(make(templateId="modern"))
+    if (modern["templateId"], modern["templateChoice"]) != ("classic", "manual"):
+        problems.append(f"modern moved to {modern['templateId']}/{modern.get('templateChoice')}")
+    if (modern["resume"].get("design") or {}).get("look") != "modern":
+        problems.append(f"modern look lost: {modern['resume'].get('design')}")
+    if (modern["resume"].get("blockTitles") or {}).get("summary") != "Profile" or modern["resume"].get("blockOrder"):
+        problems.append(f"modern headings or order changed: {modern['resume']}")
+    # Retired ones that had moved onto Modern keep its look and their own colour.
+    creative = normalize_payload(make(templateId="career-changer"))["resume"]["design"]
+    if (creative.get("look"), creative.get("accent")) != ("modern", "#7c3aed"):
+        problems.append(f"career-changer look lost: {creative}")
+    # A look the person picked survives a later retired-template move.
+    picked_look = make(templateId="creative")
+    picked_look["resume"]["design"] = {"look": "slate"}
+    if normalize_payload(picked_look)["resume"]["design"].get("look") != "slate":
+        problems.append("a picked look was replaced")
     # A heading the person typed wins over the retired template's.
     own = make(templateId="india-private")
     own["resume"]["blockTitles"] = {"languages": "Languages I speak"}
@@ -5053,7 +5131,7 @@ def test_templates_auto_and_retired() -> bool:
     if own["resume"]["design"].get("accent") != "#9a3412":
         problems.append("india-private colour lost")
     # Kept templates and existing picks do not change by themselves.
-    if normalize_payload(make(templateId="modern"))["templateId"] != "modern":
+    if normalize_payload(make(templateId="uk-cv"))["templateId"] != "uk-cv":
         problems.append("an existing pick changed")
 
     # Automatic choice.
@@ -5075,8 +5153,8 @@ def test_templates_auto_and_retired() -> bool:
                    "publications", {"id": "p2", "title": "B", "status": "active"})
     if normalize_payload(research)["templateId"] != "academic":
         problems.append("two publications did not choose academic")
-    picked = normalize_payload({**normalize_payload(student), "templateId": "modern", "templateChoice": "manual"})
-    if picked["templateId"] != "modern" or "templateReason" in picked:
+    picked = normalize_payload({**normalize_payload(student), "templateId": "uk-cv", "templateChoice": "manual"})
+    if picked["templateId"] != "uk-cv" or "templateReason" in picked:
         problems.append("a manual pick was overridden")
     return _report("templates: automatic choice and retired ones", problems)
 
@@ -5359,6 +5437,7 @@ def main() -> int:
         test_trace_needs_resume_access,
         test_career_fields_match,
         test_templates_match,
+        test_looks_are_sound,
         test_hindi_numbers,
         test_own_key,
         test_google_sign_in,
