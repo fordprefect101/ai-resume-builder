@@ -50,7 +50,8 @@ jobs:
         run: api/.venv/bin/python evals/db_walkthrough.py --no-ai
 
   frontend:
-    runs-on: ubuntu-latest
+    # Pinned: the look check's browser (Playwright 1.57) does not install on ubuntu 26.04 yet.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
       run:
