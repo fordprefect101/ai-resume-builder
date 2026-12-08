@@ -18,7 +18,7 @@ load_dotenv()
 
 import assistant_result
 from byok import OwnKeyMiddleware, install_log_redaction, redact
-from auth import ensure_auth_schema, get_current_user, load_snapshot, user_resume_session
+from auth import ensure_auth_schema, get_current_user, load_snapshot, require_user, user_resume_session
 from auth_routes import router as auth_router
 from google_auth import router as google_router
 from chat import run_chat
@@ -79,6 +79,8 @@ from timing import TimingMiddleware, timed
 from undo import clear_redo, pop_redo, pop_undo, push_redo, push_undo
 import page_edits
 import resumes
+import mcp_keys
+import mcp_server
 import work_projects
 
 DATABASE_URL = os.getenv("DATABASE_URL")
@@ -92,7 +94,10 @@ async def lifespan(_app: FastAPI):
     ensure_base_schema()
     ensure_auth_schema()
     ensure_v2_schema()
-    yield
+    # The MCP app is mounted below; a mounted app's own startup never runs, so its
+    # session manager is started here.
+    async with mcp_server.server.session_manager.run():
+        yield
 
 
 logger = logging.getLogger("contact")
@@ -100,6 +105,9 @@ logger = logging.getLogger("contact")
 app = FastAPI(lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(google_router)
+# The person's own AI (Claude Code, Cursor...) works on their resumes here, with a key.
+mcp_app = mcp_server.http_app()
+app.mount("/mcp", mcp_app)
 
 app.add_middleware(
     CORSMiddleware,
@@ -112,6 +120,7 @@ app.add_middleware(
 app.add_middleware(TimingMiddleware)
 # Innermost of the pair: sets the visitor's own key (if any) for the request and nothing else.
 app.add_middleware(OwnKeyMiddleware)
+app.add_middleware(mcp_server.McpPathFix)
 install_log_redaction()
 
 
@@ -351,6 +360,9 @@ def _create_snapshot(
             cur, session_id, saved[2], payload, [{"type": "CREATE"}], summary
         )
     return saved
+
+
+mcp_server._save = _save_payload
 
 
 @app.get("/health")
@@ -796,6 +808,35 @@ def manage_resumes(session_id: str, body: ResumesBody, request: Request):
             )
         conn.commit()
     return {"sessionId": saved[0], "payload": saved[1], "version": saved[2]}
+
+
+class McpKeyBody(BaseModel):
+    name: str | None = None
+
+
+@app.get("/account/mcp-keys")
+def list_mcp_keys(request: Request):
+    """The signed-in person's keys for connecting their own AI (never the keys themselves)."""
+    user = require_user(request)
+    return {"keys": mcp_keys.list_keys(user["id"])}
+
+
+@app.post("/account/mcp-keys")
+def create_mcp_key(body: McpKeyBody, request: Request):
+    """A new key; the full key is in this reply only."""
+    user = require_user(request)
+    try:
+        return mcp_keys.create_key(user["id"], body.name or "")
+    except mcp_keys.KeyError_ as err:
+        raise HTTPException(status_code=400, detail=str(err)) from err
+
+
+@app.delete("/account/mcp-keys/{key_id}")
+def revoke_mcp_key(key_id: str, request: Request):
+    user = require_user(request)
+    if not mcp_keys.revoke_key(user["id"], key_id):
+        raise HTTPException(status_code=404, detail="No such key")
+    return {"ok": True}
 
 
 @app.get("/career-fields")

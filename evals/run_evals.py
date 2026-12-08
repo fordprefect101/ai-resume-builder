@@ -5465,6 +5465,168 @@ def test_several_resumes() -> bool:
     return _report("several resumes", problems)
 
 
+def test_mcp_server() -> bool:
+    """The MCP server: the right tools with honest labels, every website action covered,
+    a key needed for every request, one person never reaches another's resume, edits go
+    through the save door with the several-resumes rules, and logs hold no resume text."""
+    import asyncio
+
+    import anyio
+    import main
+    import mcp_server
+    import page_edits
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    problems = []
+    owner, stranger = "user-a", "user-b"
+
+    class Db:
+        def __init__(self, payload):
+            self.payload, self.version, self.statements = payload, 3, []
+            self._row = None
+
+        def cursor(self):
+            return self
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def commit(self):
+            pass
+
+        def execute(self, sql, params=()):
+            text = " ".join(sql.split())
+            self.statements.append((text, params))
+            self._row = None
+            if text.startswith("SELECT session_id, payload, version FROM resume_snapshots WHERE user_id"):
+                self._row = ("sess_a", self.payload, self.version) if params[0] == owner else None
+            elif text.startswith("UPDATE resume_snapshots"):
+                self.version += 1
+                self.payload = json.loads(params[0])
+                self._row = (params[1], self.payload, self.version)
+            elif text.startswith("INSERT INTO ai_traces"):
+                self._row = (1,)
+
+        def fetchone(self):
+            return self._row
+
+    names = [t.name for t in asyncio.run(mcp_server.server.list_tools())]
+    expected = ["list_resumes", "get_resume", "check_resume", "edit_resume", "create_resume",
+                "manage_resume", "set_look", "undo", "send_feedback"]
+    if names != expected:
+        problems.append(f"tools: {names}")
+    tools = {t.name: t for t in asyncio.run(mcp_server.server.list_tools())}
+    for name in ("list_resumes", "get_resume", "check_resume"):
+        if not tools[name].annotations.read_only_hint:
+            problems.append(f"{name} is not marked read-only")
+    for name in ("edit_resume", "create_resume", "set_look", "undo"):
+        if tools[name].annotations.read_only_hint:
+            problems.append(f"{name} is marked read-only but changes things")
+    if not tools["edit_resume"].annotations.destructive_hint:
+        problems.append("edit_resume can delete but is not marked destructive")
+    if not all(len(tools[n].description or "") > 60 for n in names):
+        problems.append("a tool has no real description")
+
+    # Every website action has a tool (or is listed as left out on purpose).
+    missing = [k for k in page_edits.EDIT_KINDS if f'"{k}"' not in mcp_server.EDIT_HELP]
+    if missing:
+        problems.append(f"edit types not explained to the AI: {missing}")
+    website = set(page_edits.EDIT_KINDS) | {"open_resume", "new_resume", "rename_resume", "set_main_resume",
+                                            "delete_resume", "set_template", "set_look", "undo", "redo"}
+    uncovered = website - set(mcp_server.WEBSITE_ACTIONS) - set(mcp_server.NOT_IN_MCP)
+    if uncovered:
+        problems.append(f"website actions with no MCP tool: {sorted(uncovered)}")
+    if set(main.RESUME_ACTIONS) != {"open", "new", "rename", "set_main", "delete"}:
+        problems.append("resume actions changed; update the MCP tools")
+
+    # A key is needed for every request; the tools see only that person.
+    async def gate(user_for_key, headers):
+        seen, sent = {}, []
+
+        async def inner(scope, receive, send):
+            seen["user"] = mcp_server.current_user.get()
+
+        async def send(message):
+            sent.append(message)
+
+        app = mcp_server.KeyGate(inner, lookup=user_for_key)
+        await app({"type": "http", "path": "/", "headers": headers}, None, send)
+        status = sent[0]["status"] if sent else 200
+        return status, seen.get("user")
+
+    good = lambda raw: {"id": owner, "keyId": "k1"} if raw == "rbk_good" else None
+    if anyio.run(gate, good, [])[0] != 401:
+        problems.append("a request without a key got through")
+    if anyio.run(gate, good, [(b"authorization", b"Bearer rbk_bad")])[0] != 401:
+        problems.append("a wrong key got through")
+    status, seen = anyio.run(gate, good, [(b"authorization", b"Bearer rbk_good")])
+    if status != 200 or (seen or {}).get("id") != owner:
+        problems.append("a good key did not reach the tools as its owner")
+
+    saved_connect, saved_save = mcp_server.psycopg.connect, mcp_server._save
+    db = Db(normalize_payload(load_fixture("sample_career.json")))
+    try:
+        mcp_server.psycopg.connect = lambda *a, **k: db
+        mcp_server._save = main._save_payload
+        main_bullets = None
+
+        def as_user(uid, coro_fn, *args, **kw):
+            token = mcp_server.current_user.set({"id": uid, "keyId": "k1"})
+            try:
+                return asyncio.run(coro_fn(*args, **kw))
+            finally:
+                mcp_server.current_user.reset(token)
+
+        try:
+            as_user(stranger, mcp_server.get_resume)
+            problems.append("a stranger read a resume")
+        except ToolError:
+            pass
+        try:
+            asyncio.run(mcp_server.list_resumes())
+            problems.append("a tool ran with no person")
+        except ToolError:
+            pass
+
+        view = as_user(owner, mcp_server.get_resume)
+        job = next(e for s in view["sections"] if s["key"] == "experience" for e in s["entries"])
+        main_bullets = [p["text"] for p in job["points"] if p["shown"]]
+        made = as_user(owner, mcp_server.create_resume, "Acme")
+        as_user(owner, mcp_server.edit_resume, [{"type": "set_points", "section": "experience",
+                                                 "itemId": job["id"], "texts": ["Only on Acme"]}], made["resumeId"])
+        back = as_user(owner, mcp_server.get_resume, "main")
+        job_main = next(e for s in back["sections"] if s["key"] == "experience" for e in s["entries"] if e["id"] == job["id"])
+        if [p["text"] for p in job_main["points"] if p["shown"]] != main_bullets:
+            problems.append("an MCP edit on a copy changed Main")
+        copy = as_user(owner, mcp_server.get_resume, made["resumeId"])
+        job_copy = next(e for s in copy["sections"] if s["key"] == "experience" for e in s["entries"] if e["id"] == job["id"])
+        if [p["text"] for p in job_copy["points"] if p["shown"]] != ["Only on Acme"]:
+            problems.append("an MCP edit on a copy did not land")
+        checked = as_user(owner, mcp_server.check_resume)
+        if not isinstance(checked.get("problems"), list):
+            problems.append("check_resume gave no list")
+        try:
+            as_user(owner, mcp_server.set_look, "not-a-look")
+            problems.append("an unknown look was accepted")
+        except ToolError:
+            pass
+
+        logs = [json.loads(p[3]) for t, p in db.statements if t.startswith("INSERT INTO ai_traces") and p[1] == "mcp"]
+        texts = [p[2] for t, p in db.statements if t.startswith("INSERT INTO ai_traces") and p[1] == "mcp"]
+        if not logs:
+            problems.append("MCP calls are not logged")
+        if any(t is not None for t in texts) or any(set(l) - {"tool", "ms", "ok", "resumeId", "keyId", "error"} for l in logs):
+            problems.append("MCP logs hold more than tool, time and outcome")
+        if "Only on Acme" in json.dumps(logs):
+            problems.append("resume text reached the MCP log")
+    finally:
+        mcp_server.psycopg.connect, mcp_server._save = saved_connect, saved_save
+    return _report("MCP server", problems)
+
+
 def test_google_sign_in() -> bool:
     """Sign in with Google: start, the checks on Google's answer, and the callback."""
     import time as _time
@@ -5640,6 +5802,7 @@ def main() -> int:
         test_marks_and_design,
         test_page_edit_route_and_redo,
         test_several_resumes,
+        test_mcp_server,
     ]
     # The scripted databases in the cases above know nothing of the usage table, so the
     # endpoints' counting is switched off here. test_daily_limits checks the counting

@@ -246,6 +246,36 @@ def duplicate_item(payload: dict, section: str, item_id: str) -> tuple[dict, str
     return new_payload, new_id
 
 
+# Every edit type _apply_one knows (the MCP's edit_resume covers each; evals check it).
+EDIT_KINDS = (
+    "set_field",
+    "set_points",
+    "remove_point",
+    "restore_point",
+    "delete_point",
+    "set_summary",
+    "add_item",
+    "remove_item",
+    "restore_item",
+    "delete_item",
+    "reorder_items",
+    "reorder_sections",
+    "set_section_title",
+    "set_skills",
+    "set_block_order",
+    "set_block_hidden",
+    "set_block_title",
+    "set_skill_groups",
+    "set_basics",
+    "set_list",
+    "set_project_field",
+    "add_section",
+    "delete_section",
+    "duplicate_item",
+    "set_design",
+)
+
+
 def _apply_one(payload: dict, edit: dict, created: list) -> dict:
     kind = edit.get("type")
     section = edit.get("section")
