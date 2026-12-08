@@ -1,7 +1,9 @@
-// Renders the sample resume in every template to a standalone HTML page (no browser),
-// so each can be printed to PDF and read back by the PDF import.
+// Renders the sample resume to standalone HTML pages (no browser): every format in its
+// own look (<format>.html) and every look on the General format (look-<id>.html), so
+// each can be printed to PDF, read back, and pictured (look-check.mjs).
 // Run with: npm run check:templates -- <output folder>
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
@@ -58,13 +60,20 @@ const sample = {
 try {
   const { ResumePreview } = await server.ssrLoadModule('/src/components/resume/ResumePreview.tsx')
   const { TEMPLATES } = await server.ssrLoadModule('/src/templates/templates.ts')
-  const css = ['src/styles/tokens.css', 'src/styles/base.css', 'src/styles/app.css'].map((f) => readFileSync(f, 'utf8')).join('\n')
-  for (const t of TEMPLATES) {
-    const html = renderToStaticMarkup(createElement(ResumePreview, { payload: { ...sample, templateId: t.id } }))
-    writeFileSync(`${out}/${t.id}.html`, `<!doctype html><meta charset="utf-8"><style>${css}</style><body>${html}</body>`)
+  const { LOOKS } = await server.ssrLoadModule('/src/templates/looks.ts')
+  // The bundled fonts, pointed at their files so a page opened from disk has them.
+  const fontDir = fileURLToPath(new URL('./src/assets/fonts/', import.meta.url))
+  const fonts = readFileSync('src/styles/fonts.css', 'utf8').replaceAll('../assets/fonts/', `file://${fontDir}`)
+  const css = [fonts, ...['src/styles/tokens.css', 'src/styles/base.css', 'src/styles/app.css'].map((f) => readFileSync(f, 'utf8'))].join('\n')
+  const page = (payload) =>
+    `<!doctype html><meta charset="utf-8"><style>${css}</style><body>${renderToStaticMarkup(createElement(ResumePreview, { payload }))}</body>`
+  for (const t of TEMPLATES) writeFileSync(`${out}/${t.id}.html`, page({ ...sample, templateId: t.id }))
+  for (const look of LOOKS) {
+    const payload = { ...sample, templateId: 'classic', resume: { ...sample.resume, design: { look: look.id } } }
+    writeFileSync(`${out}/look-${look.id}.html`, page(payload))
   }
   writeFileSync(`${out}/expected.json`, JSON.stringify(sample))
-  console.log(`wrote ${TEMPLATES.length} template pages to ${out}`)
+  console.log(`wrote ${TEMPLATES.length} format pages and ${LOOKS.length} look pages to ${out}`)
 } finally {
   await server.close()
 }

@@ -1,6 +1,6 @@
 # Runs the project's checks on every push and pull request.
 # Backend: offline evals + the database walkthrough (no AI calls, test database only).
-# Frontend: type check + build, lint, render and template checks.
+# Frontend: type check + build, lint, render, template and look checks.
 # Deploy: only for pushes to main, only after both checks pass. Updates resume.ranaparth.in.
 name: CI
 
@@ -51,7 +51,7 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: web
@@ -67,6 +67,10 @@ jobs:
       - run: npm run lint
       - run: npm run check:render
       - run: npm run check:templates -- "$RUNNER_TEMP/templates"
+      # Print every format and look to PDF in a real browser and read it back:
+      # one page, and text in reading order (what screening software sees).
+      - run: npx playwright install --with-deps chromium --only-shell
+      - run: npm run check:looks -- "$RUNNER_TEMP/templates"
 
   deploy:
     needs: [backend, frontend]
