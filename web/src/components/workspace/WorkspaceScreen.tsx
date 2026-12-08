@@ -16,6 +16,7 @@ import { PageBreaks } from '../../editor/PageBreaks'
 import { StrengthCard } from '../../editor/StrengthCard'
 import { PersonalDetailsForm } from '../resume/PersonalDetailsForm'
 import { IntelligencePanel } from '../intelligence'
+import { ConnectAiPanel } from '../intelligence/ConnectAiPanel'
 import { VoiceOrb, type VoiceMood } from '../voice'
 
 type Props = {
@@ -362,6 +363,7 @@ export function WorkspaceScreen({
             />
           )}
 
+          {tab === 'tailor' && user && realResume && <ConnectAiPanel onStatus={onStatus} />}
           {tab === 'tailor' && (
             <IntelligencePanel
               sessionId={sessionId}

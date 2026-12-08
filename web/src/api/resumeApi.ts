@@ -522,3 +522,33 @@ export async function undoRedo(
   )
   return parseOk(res, which === 'undo' ? 'Nothing to undo' : 'Nothing to redo')
 }
+
+/** The address the person's own AI connects to (the MCP server). */
+export const MCP_URL = `${API_BASE}/mcp`
+
+export type McpKey = { id: string; name: string; prefix: string; createdAt: string | null; lastUsedAt: string | null }
+
+async function okJson<T>(res: Response, fallback: string): Promise<T> {
+  if (!res.ok) throw new Error(await apiErrorMessage(res, fallback))
+  return res.json() as Promise<T>
+}
+
+export async function listMcpKeys(): Promise<McpKey[]> {
+  const res = await fetch(`${API_BASE}/account/mcp-keys`, creds)
+  return (await okJson<{ keys: McpKey[] }>(res, 'Could not load your keys')).keys
+}
+
+export async function createMcpKey(name: string): Promise<McpKey & { key: string }> {
+  const res = await fetch(`${API_BASE}/account/mcp-keys`, {
+    ...creds,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name }),
+  })
+  return okJson(res, 'Could not make a key')
+}
+
+export async function revokeMcpKey(id: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/account/mcp-keys/${encodeURIComponent(id)}`, { ...creds, method: 'DELETE' })
+  await okJson(res, 'Could not cancel the key')
+}
