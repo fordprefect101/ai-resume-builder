@@ -3,7 +3,9 @@
 // templates never changes or loses anything the person wrote.
 //
 // Every id here must also be listed in api/templates.py (the server checks a saved
-// choice against that list; evals/run_evals.py keeps the two in step).
+// choice against that list, and chooses one automatically until the person picks;
+// evals/run_evals.py keeps the two in step). Retired templates are moved to these
+// there, keeping their headings, order, colour and font.
 
 export type TemplateGroup = 'General' | 'Industry'
 
@@ -74,129 +76,18 @@ export const TEMPLATES: ResumeTemplate[] = [
   },
   {
     id: 'uk-cv',
-    name: 'UK two-page CV',
+    name: 'CV (UK and Europe)',
     group: 'General',
-    markets: ['UK'],
+    markets: ['UK', 'Europe'],
     description: 'Personal statement and key skills first, with room to run to two pages.',
     leadSections: [],
     skillsPosition: 'top',
     summaryLabel: 'Personal statement',
   },
-  {
-    id: 'europass',
-    name: 'Europass style',
-    group: 'General',
-    markets: ['Europe'],
-    description: 'Dates on the left of every entry, in the order European employers know.',
-    leadSections: ['experience', 'education', 'languages'],
-    skillsPosition: 'bottom',
-    summaryLabel: 'About me',
-  },
-  {
-    id: 'career-changer',
-    name: 'Career changer',
-    group: 'General',
-    markets: ['India', 'US', 'UK', 'Europe'],
-    description: 'Skills and relevant projects first, so a new direction reads clearly.',
-    leadSections: ['projects', 'volunteering', 'certifications'],
-    skillsPosition: 'top',
-    summaryLabel: 'Profile',
-  },
-  {
-    id: 'software',
-    name: 'Software and IT',
-    group: 'Industry',
-    markets: ['India', 'US', 'UK', 'Europe'],
-    description: 'Skills up top and projects before education, as tech hiring expects.',
-    leadSections: ['experience', 'projects'],
-    skillsPosition: 'top',
-    summaryLabel: 'Summary',
-  },
 ]
 
-// Industry templates continue here.
+// Formats with rules of their own.
 TEMPLATES.push(
-  {
-    id: 'sales',
-    name: 'Sales and business',
-    group: 'Industry',
-    markets: ['India', 'US', 'UK', 'Europe'],
-    description: 'Results up front: experience and achievements lead, numbers stand out.',
-    leadSections: ['experience', 'achievements'],
-    skillsPosition: 'bottom',
-    summaryLabel: 'Profile',
-  },
-  {
-    id: 'finance',
-    name: 'Finance and accounting',
-    group: 'Industry',
-    markets: ['India', 'US', 'UK', 'Europe'],
-    description: 'Conservative serif look, with certifications right after experience.',
-    leadSections: ['experience', 'certifications', 'education'],
-    skillsPosition: 'bottom',
-    summaryLabel: 'Summary',
-  },
-  {
-    id: 'marketing',
-    name: 'Marketing and content',
-    group: 'Industry',
-    markets: ['India', 'US', 'UK', 'Europe'],
-    description: 'A confident accent colour, with campaigns and projects near the top.',
-    leadSections: ['experience', 'projects'],
-    skillsPosition: 'top',
-    summaryLabel: 'Profile',
-  },
-  {
-    id: 'consulting',
-    name: 'Consulting and management',
-    group: 'Industry',
-    markets: ['India', 'US', 'UK', 'Europe'],
-    description: 'Formal and dense: experience, then education, then achievements.',
-    leadSections: ['experience', 'education', 'achievements'],
-    skillsPosition: 'bottom',
-    summaryLabel: 'Summary',
-  },
-  {
-    id: 'healthcare',
-    name: 'Healthcare and nursing',
-    group: 'Industry',
-    markets: ['India', 'US', 'UK', 'Europe'],
-    description: 'Licences and registrations first, then clinical experience.',
-    leadSections: ['certifications', 'experience', 'education'],
-    skillsPosition: 'bottom',
-    summaryLabel: 'Profile',
-  },
-  {
-    id: 'teaching',
-    name: 'Teaching and education',
-    group: 'Industry',
-    markets: ['India', 'US', 'UK', 'Europe'],
-    description: 'Teaching experience, qualifications and certifications in that order.',
-    leadSections: ['experience', 'education', 'certifications'],
-    skillsPosition: 'bottom',
-    summaryLabel: 'Teaching profile',
-  },
-  {
-    id: 'data',
-    name: 'Data and analytics',
-    group: 'Industry',
-    markets: ['India', 'US', 'UK', 'Europe'],
-    description: 'Tools and methods up top, with projects close to experience.',
-    leadSections: ['experience', 'projects', 'certifications'],
-    skillsPosition: 'top',
-    summaryLabel: 'Summary',
-  },
-  {
-    id: 'india-private',
-    name: 'Indian private sector',
-    group: 'General',
-    markets: ['India'],
-    description: 'The modern Indian format: no personal details, marks shown for freshers.',
-    leadSections: [],
-    skillsPosition: 'top',
-    summaryLabel: 'Summary',
-    sectionTitles: { languages: 'Languages known' },
-  },
   {
     id: 'india-govt',
     name: 'Government job or biodata',
@@ -220,39 +111,6 @@ TEMPLATES.push(
     skillsPosition: 'bottom',
     summaryLabel: 'Research interests',
     sectionTitles: { experience: 'Research and teaching experience', achievements: 'Awards and grants' },
-  },
-  {
-    id: 'legal',
-    name: 'Legal',
-    group: 'Industry',
-    markets: ['India', 'US', 'UK', 'Europe'],
-    description: 'Formal serif layout: experience, education, then bar admissions.',
-    leadSections: ['experience', 'education', 'certifications', 'publications'],
-    skillsPosition: 'bottom',
-    summaryLabel: 'Profile',
-    sectionTitles: { certifications: 'Bar admissions and licences' },
-  },
-  {
-    id: 'hospitality',
-    name: 'Hospitality, retail and service',
-    group: 'Industry',
-    markets: ['India', 'US', 'UK', 'Europe'],
-    description: 'Friendly and short: experience, languages and certificates up front.',
-    leadSections: ['experience', 'languages', 'certifications'],
-    skillsPosition: 'top',
-    summaryLabel: 'About me',
-  },
-  {
-    id: 'creative',
-    name: 'Design and creative',
-    group: 'Industry',
-    markets: ['India', 'US', 'UK', 'Europe'],
-    description: 'Two columns with a side panel. Striking, but some screening software reads it less well.',
-    leadSections: ['experience', 'projects'],
-    skillsPosition: 'top',
-    summaryLabel: 'Profile',
-    sectionTitles: { certifications: 'Certifications' },
-    sidebar: ['skills', 'certifications', 'languages'],
   },
 )
 

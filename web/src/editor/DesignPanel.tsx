@@ -64,6 +64,7 @@ function applyToPaper(paper: HTMLElement, design: Design) {
 export function DesignPanel({ payload, design, pages, disabled, pageRef, onPreview, onSave, onTemplateChange }: Props) {
   const [fitMessage, setFitMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const template = templateById(payload.templateId)
+  const auto = payload.templateChoice === 'auto'
 
   const slider = (key: NumKey, label: string) => {
     const range = RANGES[key]
@@ -131,21 +132,35 @@ export function DesignPanel({ payload, design, pages, disabled, pageRef, onPrevi
         <h2 className="pe-panel-heading">Template</h2>
         <select
           aria-label="Template"
-          value={template.id}
+          value={auto ? 'auto' : template.id}
           disabled={disabled}
           onChange={(event) => onTemplateChange(event.target.value)}
         >
-          {(['General', 'Industry'] as const).map((group) => (
-            <optgroup key={group} label={group}>
-              {TEMPLATES.filter((t) => t.group === group).map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </optgroup>
+          <option value="auto">Choose for me{auto ? ` (${template.name})` : ''}</option>
+          {TEMPLATES.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
           ))}
         </select>
-        <p className="pe-panel-note">{template.description}</p>
+        {auto ? (
+          <p className="pe-panel-note">
+            <b>{template.name}</b>, chosen for you. {payload.templateReason ?? template.description} It
+            changes by itself if your resume does, until you pick one.
+          </p>
+        ) : (
+          <p className="pe-panel-note">
+            {template.description}{' '}
+            <button
+              type="button"
+              className="pe-link-button"
+              disabled={disabled}
+              onClick={() => onTemplateChange('auto')}
+            >
+              Let us choose
+            </button>
+          </p>
+        )}
       </section>
 
       <section className="pe-design-group">

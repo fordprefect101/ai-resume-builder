@@ -245,6 +245,16 @@ Point fields:
 - `rebuild_bullets` is the only code that writes `bullets`, on items and on projects.
 - Blank or non-string texts are dropped.
 
+## Template (top level)
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `templateId` | string | One of the 7 in `api/templates.py` (same list as `web/src/templates/templates.ts`). |
+| `templateChoice` | `"auto"` \| `"manual"` | `auto`: the server picks from the resume on every save (`choose_template`): publications → academic, no jobs → student, UK/Europe → uk-cv, US → us-one-page, else classic. `manual`: the person's pick, never changed. A resume saved before this existed with a `templateId` counts as manual. `PATCH /resume/{id}/template` with `"auto"` switches back. |
+| `templateReason` | string | Only while `auto`: why, in plain words, shown in the Design tab. |
+
+Retired templates (europass, software, legal and 11 more) are moved by `normalize_template` to the nearest kept one. Their summary label and headings go into `blockTitles`, their order into `blockOrder`, and their colour and font into `design`, unless the person already set them.
+
 ## `resume` (view)
 
 | Field | Type | Required | Notes |

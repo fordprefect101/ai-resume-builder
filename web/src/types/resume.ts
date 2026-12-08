@@ -84,6 +84,10 @@ export type ResumePayload = {
   schemaVersion: 3 | 4 | 5
   careerField?: string
   templateId?: string
+  /** 'auto': the app picks the template from what is on the resume, until the person picks. */
+  templateChoice?: 'auto' | 'manual'
+  /** Why the automatic choice was made, in plain words. */
+  templateReason?: string
   personalDetails?: {
     dateOfBirth?: string
     fatherName?: string

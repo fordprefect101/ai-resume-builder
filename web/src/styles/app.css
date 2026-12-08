@@ -1437,29 +1437,6 @@
   border-bottom-color: var(--tpl-accent);
 }
 
-.tpl-software {
-  --tpl-accent: #334155;
-  font-family: 'Helvetica Neue', Arial, sans-serif;
-}
-
-.tpl-software .resume-header {
-  border-bottom: none;
-  text-align: left;
-}
-
-.tpl-software .resume-header nav {
-  justify-content: flex-start;
-}
-
-.tpl-software .resume-header h1 {
-  font-size: 26px;
-}
-
-.tpl-software .resume-section > h2 {
-  border-bottom: 2px solid var(--tpl-accent);
-  letter-spacing: 0.04em;
-}
-
 .tpl-uk-cv {
   font-family: Georgia, 'Times New Roman', serif;
   line-height: 1.55;
@@ -1479,197 +1456,6 @@
   font-size: 14px;
   letter-spacing: 0.02em;
   text-transform: none;
-}
-
-.tpl-europass {
-  --tpl-accent: #1e3a8a;
-  font-family: Arial, sans-serif;
-}
-
-.tpl-europass .resume-header {
-  border-bottom: 4px solid var(--tpl-accent);
-  text-align: left;
-}
-
-.tpl-europass .resume-header nav {
-  justify-content: flex-start;
-}
-
-.tpl-europass .resume-section > h2 {
-  border-bottom: none;
-  color: var(--tpl-accent);
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: 14px;
-}
-
-/* Dates on the left of each entry */
-.tpl-europass .resume-item-heading {
-  flex-direction: row-reverse;
-  justify-content: flex-end;
-}
-
-.tpl-europass .resume-item-heading time {
-  width: 120px;
-  color: var(--tpl-accent);
-}
-
-.tpl-career-changer {
-  --tpl-accent: #7c3aed;
-}
-
-.tpl-career-changer .resume-header {
-  border-bottom-color: var(--tpl-accent);
-}
-
-.tpl-career-changer .resume-section > h2 {
-  color: var(--tpl-accent);
-}
-
-.tpl-sales {
-  --tpl-accent: #b45309;
-  font-family: 'Helvetica Neue', Arial, sans-serif;
-}
-
-.tpl-sales .resume-header {
-  border-bottom: 3px solid var(--tpl-accent);
-  text-align: left;
-}
-
-.tpl-sales .resume-header nav {
-  justify-content: flex-start;
-}
-
-.tpl-sales .resume-section > h2 {
-  border-bottom: none;
-  color: var(--tpl-accent);
-}
-
-.tpl-sales .resume-item li::marker {
-  color: var(--tpl-accent);
-}
-
-.tpl-finance {
-  font-family: Georgia, 'Times New Roman', serif;
-}
-
-.tpl-finance .resume-header h1 {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-weight: 400;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.tpl-finance .resume-section > h2 {
-  font-family: Georgia, 'Times New Roman', serif;
-  border-bottom: 1px solid #1f2937;
-  letter-spacing: 0.12em;
-}
-
-.tpl-marketing {
-  --tpl-accent: #be185d;
-  font-family: 'Helvetica Neue', Arial, sans-serif;
-}
-
-.tpl-marketing .resume-header {
-  border-bottom: none;
-  text-align: left;
-}
-
-.tpl-marketing .resume-header nav {
-  justify-content: flex-start;
-}
-
-.tpl-marketing .resume-header h1 {
-  color: var(--tpl-accent);
-  font-size: 32px;
-}
-
-.tpl-marketing .resume-section > h2 {
-  border-bottom: 2px solid var(--tpl-accent);
-  color: var(--tpl-accent);
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: 15px;
-}
-
-.tpl-consulting {
-  font-family: 'Times New Roman', Georgia, serif;
-  font-size: 10.5pt;
-  line-height: 1.35;
-}
-
-.tpl-consulting .resume-header {
-  border-bottom: 1px solid #111827;
-}
-
-.tpl-consulting .resume-header h1 {
-  font-family: 'Times New Roman', Georgia, serif;
-  font-size: 26px;
-}
-
-.tpl-consulting .resume-section {
-  margin-top: 12px;
-}
-
-.tpl-consulting .resume-section > h2 {
-  font-family: 'Times New Roman', Georgia, serif;
-  border-bottom: 1px solid #111827;
-}
-
-.tpl-healthcare {
-  --tpl-accent: #0e7490;
-}
-
-.tpl-healthcare .resume-header {
-  border-bottom: 2px solid var(--tpl-accent);
-}
-
-.tpl-healthcare .resume-section > h2 {
-  padding: 3px 8px;
-  border-bottom: none;
-  background: #ecfeff;
-  color: var(--tpl-accent);
-}
-
-.tpl-teaching {
-  --tpl-accent: #15803d;
-  font-family: Georgia, 'Times New Roman', serif;
-}
-
-.tpl-teaching .resume-header h1 {
-  font-family: Georgia, 'Times New Roman', serif;
-}
-
-.tpl-teaching .resume-header {
-  border-bottom-color: var(--tpl-accent);
-}
-
-.tpl-teaching .resume-section > h2 {
-  color: var(--tpl-accent);
-  border-bottom-color: var(--tpl-accent);
-  text-transform: none;
-  letter-spacing: 0.01em;
-  font-size: 14px;
-}
-
-.tpl-data {
-  --tpl-accent: #4338ca;
-  font-family: 'Helvetica Neue', Arial, sans-serif;
-}
-
-.tpl-data .resume-header {
-  border-bottom: none;
-  text-align: left;
-}
-
-.tpl-data .resume-header nav {
-  justify-content: flex-start;
-}
-
-.tpl-data .resume-section > h2 {
-  border-bottom: 1px dashed var(--tpl-accent);
-  color: var(--tpl-accent);
 }
 
 .personal-details-form {
@@ -1728,23 +1514,6 @@
   margin-top: 14px;
 }
 
-.tpl-india-private {
-  --tpl-accent: #9a3412;
-}
-
-.tpl-india-private .resume-header {
-  border-bottom: 2px solid var(--tpl-accent);
-  text-align: left;
-}
-
-.tpl-india-private .resume-header nav {
-  justify-content: flex-start;
-}
-
-.tpl-india-private .resume-section > h2 {
-  color: var(--tpl-accent);
-}
-
 .tpl-india-govt {
   font-family: 'Times New Roman', Georgia, serif;
 }
@@ -1782,80 +1551,6 @@
   font-size: 15px;
 }
 
-.tpl-legal {
-  font-family: 'Times New Roman', Georgia, serif;
-}
-
-.tpl-legal .resume-header h1,
-.tpl-legal .resume-section > h2 {
-  font-family: 'Times New Roman', Georgia, serif;
-}
-
-.tpl-legal .resume-header {
-  border-bottom: 3px double #111827;
-}
-
-.tpl-legal .resume-section > h2 {
-  text-align: center;
-  border-bottom: none;
-  letter-spacing: 0.14em;
-}
-
-.tpl-hospitality {
-  --tpl-accent: #c2410c;
-  font-family: 'Helvetica Neue', Arial, sans-serif;
-}
-
-.tpl-hospitality .resume-header {
-  border-bottom: none;
-  padding-bottom: 6px;
-}
-
-.tpl-hospitality .resume-header h1 {
-  color: var(--tpl-accent);
-}
-
-.tpl-hospitality .resume-section > h2 {
-  display: inline-block;
-  padding: 2px 10px;
-  border-bottom: none;
-  border-radius: 999px;
-  background: #fff7ed;
-  color: var(--tpl-accent);
-}
-
-.tpl-creative {
-  --tpl-accent: #0f172a;
-  font-family: 'Helvetica Neue', Arial, sans-serif;
-}
-
-.tpl-creative .resume-header {
-  border-bottom: none;
-  text-align: left;
-}
-
-/* Contact details and links share one line, above both columns. */
-.tpl-creative .resume-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 12px;
-}
-
-.tpl-creative .resume-header h1 {
-  flex-basis: 100%;
-}
-
-.tpl-creative .resume-header nav {
-  justify-content: flex-start;
-  margin-top: 0;
-}
-
-.tpl-creative .resume-header h1 {
-  font-size: 34px;
-  letter-spacing: -0.01em;
-}
-
 .resume-columns {
   display: grid;
   grid-template-columns: 30% 1fr;
@@ -1871,13 +1566,6 @@
 .resume-aside .resume-section:first-child,
 .resume-main .resume-section:first-child {
   margin-top: 0;
-}
-
-.tpl-creative .resume-section > h2 {
-  border-bottom: none;
-  color: var(--tpl-accent);
-  font-size: 12px;
-  letter-spacing: 0.16em;
 }
 
 .resume-aside .resume-item-heading {

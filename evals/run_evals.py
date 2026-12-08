@@ -5014,6 +5014,111 @@ def test_import_tidy_and_status() -> bool:
     return _report("import tidy and project status", problems)
 
 
+def test_templates_auto_and_retired() -> bool:
+    """Retired templates keep their look on a kept one; the automatic choice follows the resume."""
+    from payload_normalize import _blank_v5, normalize_payload
+
+    problems = []
+
+    def make(**extra) -> dict:
+        payload = _blank_v5()
+        payload.update(extra)
+        return payload
+
+    def add(payload: dict, section: str, item: dict) -> dict:
+        payload["inventory"]["sections"][section]["items"].append(item)
+        payload["resume"]["includedIds"].setdefault(section, []).append(item["id"])
+        return payload
+
+    # Retired: legal -> classic, with its headings, order and font kept.
+    legal = normalize_payload(make(templateId="legal"))
+    resume = legal["resume"]
+    if legal["templateId"] != "classic" or legal["templateChoice"] != "manual":
+        problems.append(f"legal moved to {legal['templateId']}/{legal.get('templateChoice')}")
+    if (resume.get("blockTitles") or {}).get("certifications") != "Bar admissions and licences":
+        problems.append(f"legal heading lost: {resume.get('blockTitles')}")
+    if (resume.get("blockTitles") or {}).get("summary") != "Profile":
+        problems.append("legal summary label lost")
+    order = resume.get("blockOrder") or []
+    if order[:2] != ["summary", "experience"] or order[-1] != "skills":
+        problems.append(f"legal order lost: {order}")
+    if (resume.get("design") or {}).get("font") != "georgia":
+        problems.append(f"legal font lost: {resume.get('design')}")
+    # A heading the person typed wins over the retired template's.
+    own = make(templateId="india-private")
+    own["resume"]["blockTitles"] = {"languages": "Languages I speak"}
+    own = normalize_payload(own)
+    if own["resume"]["blockTitles"]["languages"] != "Languages I speak":
+        problems.append("the person's own heading was replaced")
+    if own["resume"]["design"].get("accent") != "#9a3412":
+        problems.append("india-private colour lost")
+    # Kept templates and existing picks do not change by themselves.
+    if normalize_payload(make(templateId="modern"))["templateId"] != "modern":
+        problems.append("an existing pick changed")
+
+    # Automatic choice.
+    blank = normalize_payload(make())
+    if (blank["templateChoice"], blank["templateId"]) != ("auto", "classic") or not blank.get("templateReason"):
+        problems.append(f"blank resume: {blank.get('templateChoice')}/{blank['templateId']}")
+    student = add(make(), "education", {"id": "e1", "institution": "X", "status": "active"})
+    if normalize_payload(student)["templateId"] != "student":
+        problems.append("no jobs + education did not choose student")
+    worker = add(add(make(), "education", {"id": "e1", "institution": "X", "status": "active"}),
+                 "experience", {"id": "x1", "company": "Y", "status": "active"})
+    for location, want in {"London, UK": "uk-cv", "Berlin, Germany": "uk-cv", "Austin, TX": "us-one-page",
+                           "New York": "us-one-page", "Pune, India": "classic", "Busan": "classic"}.items():
+        worker["inventory"]["basics"]["location"] = location
+        got = normalize_payload(dict(worker))["templateId"]
+        if got != want:
+            problems.append(f"{location!r} chose {got}, want {want}")
+    research = add(add(dict(worker), "publications", {"id": "p1", "title": "A", "status": "active"}),
+                   "publications", {"id": "p2", "title": "B", "status": "active"})
+    if normalize_payload(research)["templateId"] != "academic":
+        problems.append("two publications did not choose academic")
+    picked = normalize_payload({**normalize_payload(student), "templateId": "modern", "templateChoice": "manual"})
+    if picked["templateId"] != "modern" or "templateReason" in picked:
+        problems.append("a manual pick was overridden")
+    return _report("templates: automatic choice and retired ones", problems)
+
+
+def test_improve_point_guard() -> bool:
+    """Improve with AI: options that add numbers, tools, big words or credit are never shown."""
+    from writing import improve, models
+
+    problems = []
+    original = "Helped build a dashboard in React that cut report time from 2 days to 3 hours"
+    context = ["Data Analyst", "Northwind"]
+    keep = "Built a React dashboard that cut report time from 2 days to 3 hours"
+    drop = {
+        "a new number": "Built a React dashboard that cut report time by 90%",
+        "a new tool": "Built a React and Tableau dashboard that cut report time from 2 days to 3 hours",
+        "credit": "Led a React dashboard build that cut report time from 2 days to 3 hours",
+        "a big word": "Built an enterprise React dashboard that cut report time from 2 days to 3 hours",
+        "first person": "I built a React dashboard that cut report time from 2 days to 3 hours",
+    }
+    if not improve.keep_option(keep, original, context):
+        problems.append("a faithful rewrite was dropped")
+    for why, option in drop.items():
+        if improve.keep_option(option, original, context):
+            problems.append(f"kept an option with {why}")
+    if not improve.keep_option("Led the move to Postgres for 4 services", "Led the move to Postgres for 4 services", []):
+        problems.append("a leadership claim already in the point was dropped")
+
+    real = models.complete_json
+    try:
+        models.complete_json = lambda *a, **k: models.Result(
+            ok=True, data=improve.ImproveOut(options=[keep + ".", drop["a new number"], keep, "  "]))
+        options, trace = improve.improve_point(original, {"title": "Data Analyst"}, "tech")
+        if options != [keep] or trace.get("dropped") != 1:
+            problems.append(f"improve_point kept {options} (trace {trace.get('kept')}/{trace.get('dropped')})")
+        options, _ = improve.improve_point("Hi", {}, "general")
+        if options:
+            problems.append("a one-word point was sent to the model")
+    finally:
+        models.complete_json = real
+    return _report("improve with AI: only safe options", problems)
+
+
 def test_marks_and_design() -> bool:
     """Formatting marks are cleaned; design values are clamped; old records unchanged."""
     from design import normalize_design
@@ -5264,6 +5369,8 @@ def main() -> int:
         test_page_edit_entries,
         test_page_layout_edits,
         test_import_tidy_and_status,
+        test_templates_auto_and_retired,
+        test_improve_point_guard,
         test_marks_and_design,
         test_page_edit_route_and_redo,
     ]
