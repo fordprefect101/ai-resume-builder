@@ -64,7 +64,6 @@ function App() {
   const [importing, setImporting] = useState(false)
   const [version, setVersion] = useState<number | null>(null)
   const [status, setStatus] = useState('')
-  const [activeVariantId, setActiveVariantId] = useState<string | null>(null)
   const voiceRef = useRef<RealtimeHandles | null>(null)
   const [voiceActive, setVoiceActive] = useState(false)
   const [voiceMood, setVoiceMood] = useState<VoiceMood>('idle')
@@ -755,8 +754,6 @@ function App() {
       onPayloadUpdate={handlePayloadUpdate}
       rewrite={rewrite}
       onStatus={setStatus}
-      activeVariantId={activeVariantId}
-      onVariantChange={setActiveVariantId}
       authModal={authModal}
     />
   )

@@ -128,10 +128,44 @@ export type ResumePayload = {
     hiddenBlocks?: string[]
     /** Headings the person typed; they win over the template's names. */
     blockTitles?: Record<string, string>
+    /** The resume's name in the list (never printed; `title` is the headline). */
+    name?: string
+    /** Set on a resume made for a job (tailoring). */
+    targetJob?: Record<string, unknown>
   }
   facts?: CareerFact[]
   claims?: DerivedClaim[]
   variants?: Record<string, ResumeVariant>
+  /**
+   * The person's other resumes (the open one is `resume` above). All share the same
+   * entries, facts and points; each keeps its own choices. See api/resumes.py.
+   */
+  resumes?: Record<string, StoredResume>
+  mainResumeId?: string
+  activeResumeId?: string
+}
+
+export type StoredResume = {
+  resume: { name?: string; targetJob?: Record<string, unknown> } & Record<string, unknown>
+}
+
+export type ResumeListing = { id: string; name: string; isMain: boolean; isOpen: boolean; forJob: boolean }
+
+/** Every resume, Main first (same order as the server's listing). */
+export function resumeListing(payload: ResumePayload): ResumeListing[] {
+  const open = payload.activeResumeId ?? 'main'
+  const main = payload.mainResumeId ?? open
+  const rows: ResumeListing[] = [
+    { id: open, name: payload.resume.name || 'General Resume', isMain: open === main, isOpen: true, forJob: Boolean(payload.resume.targetJob) },
+    ...Object.entries(payload.resumes ?? {}).map(([id, r]) => ({
+      id,
+      name: r.resume.name || 'General Resume',
+      isMain: id === main,
+      isOpen: false,
+      forJob: Boolean(r.resume.targetJob),
+    })),
+  ]
+  return rows.sort((a, b) => Number(b.isMain) - Number(a.isMain))
 }
 
 export function isResumePayload(value: unknown): value is ResumePayload {
@@ -236,15 +270,3 @@ export function activeProjects(item: ResumeItem): ResumeProject[] {
   )
 }
 
-export function activeVariantView(payload: ResumePayload, variantId?: string | null) {
-  if (!variantId || !payload.variants?.[variantId]) {
-    return payload.resume
-  }
-  const v = payload.variants[variantId]
-  return {
-    title: v.name,
-    summary: v.summary,
-    includedIds: v.includedIds,
-    sectionOrder: v.sectionOrder,
-  }
-}

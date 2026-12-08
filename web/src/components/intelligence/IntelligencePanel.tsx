@@ -21,8 +21,6 @@ type Props = {
   contentLocked: boolean
   onPayload: (payload: unknown, version: number) => void
   onStatus: (msg: string) => void
-  activeVariantId: string | null
-  onVariantChange: (id: string | null) => void
 }
 
 export function IntelligencePanel({
@@ -31,8 +29,6 @@ export function IntelligencePanel({
   contentLocked,
   onPayload,
   onStatus,
-  activeVariantId,
-  onVariantChange,
 }: Props) {
   const [input, setInput] = useState('')
   const [jdText, setJdText] = useState('')
@@ -102,8 +98,7 @@ export function IntelligencePanel({
     try {
       const res = await analyzeJobDescription(sessionId, jdText)
       onPayload(res.payload, res.version)
-      if (res.variantId) onVariantChange(res.variantId)
-      onStatus('Made a version tailored to that job')
+      onStatus('Made a new resume for that job and opened it. Switch resumes from the name at the top.')
     } catch (err) {
       onStatus(err instanceof Error ? err.message : 'Could not tailor to that job')
     } finally {
@@ -124,7 +119,6 @@ export function IntelligencePanel({
     }
   }
 
-  const variants = Object.values(payload.variants ?? {})
   // Every line the person can ask about: points and generated lines alike.
   const lines = (payload.claims ?? []).filter((c) => c.content)
 
@@ -199,30 +193,6 @@ export function IntelligencePanel({
         </button>
       </details>
 
-      {variants.length > 0 && (
-        <div className="intel-section">
-          <h3>Your versions</h3>
-          <div className="variant-tabs">
-            <button
-              type="button"
-              className={!activeVariantId ? 'active' : ''}
-              onClick={() => onVariantChange(null)}
-            >
-              Main resume
-            </button>
-            {variants.map((v) => (
-              <button
-                key={v.id}
-                type="button"
-                className={activeVariantId === v.id ? 'active' : ''}
-                onClick={() => onVariantChange(v.id)}
-              >
-                {v.name}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       {lines.length > 0 && (
         <details className="intel-section">

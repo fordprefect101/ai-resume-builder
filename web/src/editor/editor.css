@@ -673,3 +673,36 @@
   align-self: flex-start; padding: 1px 6px; border-radius: 999px; font-size: 11px;
   background: var(--pe-accent-soft); color: var(--pe-ink);
 }
+
+/* Resume switcher in the top bar */
+.pe-resumes { position: relative; min-width: 0; }
+.pe-shell .pe-resumes-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 280px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--pe-muted);
+}
+.pe-shell .pe-resumes-button:hover { background: #f1f1ef; color: #1f1f1d; }
+.pe-resumes-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pe-resumes-badge {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #e8efe9;
+  color: #1f6f50;
+  font-size: 11px;
+  font-weight: 600;
+}
+.pe-resumes-tag { flex: none; color: var(--pe-muted); font-size: 11px; }
+.pe-resumes-menu { top: 36px; min-width: 260px; }
+.pe-resumes-head { padding: 6px 8px 4px; color: var(--pe-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.pe-shell .pe-resumes-menu button { display: flex; align-items: center; gap: 8px; }
+.pe-shell .pe-resumes-menu button.is-open { background: #f1f1ef; font-weight: 600; }
+.pe-resumes-menu label { display: flex; flex-direction: column; gap: 6px; }
+.pe-resumes-menu input { padding: 6px 8px; border: 1px solid #d9d9d6; border-radius: 6px; font: inherit; }
+@media (max-width: 640px) {
+  .pe-shell .pe-resumes-button { max-width: 150px; }
+}

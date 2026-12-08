@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react'
+import { ResumeSwitcher } from './ResumeSwitcher'
 import type { AuthUser } from '../../api/authApi'
 import type { BasicsInput, ResumePayload } from '../../types/resume'
 import { ResumeEditor, ResumePreview, type RewriteControls } from '../resume'
@@ -55,8 +56,6 @@ type Props = {
   onSaveJson: () => void
   onPayloadUpdate: (payload: unknown, version: number) => void
   onStatus: (msg: string) => void
-  activeVariantId: string | null
-  onVariantChange: (id: string | null) => void
   authModal: ReactNode
 }
 
@@ -95,15 +94,14 @@ export function WorkspaceScreen({
   onPayloadUpdate,
   rewrite,
   onStatus,
-  activeVariantId,
-  onVariantChange,
   authModal,
 }: Props) {
   const [tab, setTab] = useState<'edit' | 'design' | 'tailor'>('edit')
   const pageRef = useRef<HTMLDivElement>(null)
   const editor = usePageEditing({ payload, sessionId, version, onSaved: onPayloadUpdate })
   const realResume = version !== null && sessionId !== 'demo'
-  const canEdit = realResume && !contentLocked && !activeVariantId
+  const canEdit = realResume && !contentLocked
+  const onOtherResume = (payload.activeResumeId ?? 'main') !== (payload.mainResumeId ?? 'main')
   const save = editor.save
   const [designDraft, setDesignDraft] = useState<Design | null>(null)
   /** Phones show one thing at a time: the page, or the tools for the current tab. */
@@ -159,7 +157,13 @@ export function WorkspaceScreen({
           <button type="button" className="pe-home" onClick={onGoHome} title="Home">
             Resume
           </button>
-          <span className="pe-doc-title">{payload.resume.title || 'General Resume'}</span>
+          <ResumeSwitcher
+            sessionId={sessionId}
+            payload={payload}
+            enabled={realResume && !contentLocked}
+            onPayload={onPayloadUpdate}
+            onStatus={onStatus}
+          />
         </div>
         <nav className="pe-tabs" aria-label="Mode">
           {tabs.map(([id, label]) => (
@@ -253,13 +257,11 @@ export function WorkspaceScreen({
                   can type straight on the page.
                 </p>
               )}
-              {activeVariantId && (
+              {onOtherResume && canEdit && (
                 <p className="pe-callout">
-                  You are looking at a tailored copy. It can’t be typed on;{' '}
-                  <button type="button" className="pe-link-button" onClick={() => onVariantChange(null)}>
-                    edit the main resume
-                  </button>
-                  .
+                  <b>{payload.resume.name || 'This resume'}</b> shares your entries with your main
+                  resume. Dates and details you fix here change on every resume; rewording a point
+                  here keeps it on this resume only.
                 </p>
               )}
               {!contentLocked && canEdit && (
@@ -367,8 +369,6 @@ export function WorkspaceScreen({
               contentLocked={contentLocked}
               onPayload={onPayloadUpdate}
               onStatus={onStatus}
-              activeVariantId={activeVariantId}
-              onVariantChange={onVariantChange}
             />
           )}
         </aside>
@@ -377,13 +377,12 @@ export function WorkspaceScreen({
           <div className="paper-stage" ref={pageRef}>
             <ResumePreview
               payload={shownPayload}
-              variantId={activeVariantId}
               editing={canEdit ? editor.editing : undefined}
             />
             <PageBreaks
               stageRef={pageRef}
               design={design}
-              version={`${version}-${activeVariantId ?? ''}-${JSON.stringify(designDraft)}`}
+              version={`${version}-${JSON.stringify(designDraft)}`}
               onCount={onCount}
             />
           </div>

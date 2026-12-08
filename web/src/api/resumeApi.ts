@@ -119,6 +119,22 @@ export async function setTemplate(sessionId: string, templateId: string): Promis
   return parseOk(res, 'Could not change the template')
 }
 
+/** Open, add, rename, set as Main or delete one of the person's resumes. */
+export async function manageResumes(
+  sessionId: string,
+  action: 'open' | 'new' | 'rename' | 'set_main' | 'delete',
+  resumeId?: string,
+  name?: string
+): Promise<ResumeResponse> {
+  const res = await fetch(`${API_BASE}/resume/${encodeURIComponent(sessionId)}/resumes`, {
+    ...creds,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, resumeId, name }),
+  })
+  return parseOk(res, 'Could not change your resumes')
+}
+
 export async function setPersonalDetails(
   sessionId: string,
   personalDetails: Record<string, string>,

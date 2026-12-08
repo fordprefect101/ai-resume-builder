@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from 'react'
 import type { ResumeItem, ResumePayload, ResumeProject } from '../../types/resume'
-import { activeProjects, activeVariantView } from '../../types/resume'
+import { activeProjects } from '../../types/resume'
 import { templateById } from '../../templates/templates'
 import { blockTitle, isCustomSection, moveInList, pageBlocks } from '../../editor/blocks'
 import { bleedOf, designOf, pageKnobs, paperStyle, printPageCss } from '../../editor/design'
@@ -20,7 +20,6 @@ import { SortList } from '../../editor/sort'
 
 type Props = {
   payload: ResumePayload
-  variantId?: string | null
   /** When given (and no variant is shown), text can be typed on the page. */
   editing?: PageEditing
   /** A small picture (look gallery): adds no print rules of its own. */
@@ -295,19 +294,16 @@ function EntryView({ ctx, index, count }: { ctx: Ctx; index: number; count: numb
   )
 }
 
-export function ResumePreview({ payload, variantId = null, editing: editingProp, thumbnail = false }: Props) {
+export function ResumePreview({ payload, editing, thumbnail = false }: Props) {
   const { basics, sections } = payload.inventory
-  const view = activeVariantView(payload, variantId)
-  // A variant is a saved tailored copy; it is shown read-only.
-  const editing = variantId ? undefined : editingProp
+  const view = payload.resume
   const { includedIds, summary } = view
   const template = templateById(payload.templateId)
   const design = designOf(payload)
   const knobs = pageKnobs(payload, design)
-  const own = !variantId
-  const order = pageBlocks(payload, template, view.sectionOrder, own)
-  const hidden = new Set(own ? payload.resume.hiddenBlocks ?? [] : [])
-  const title = 'title' in view ? view.title : payload.resume.title
+  const order = pageBlocks(payload, template, view.sectionOrder, true)
+  const hidden = new Set(payload.resume.hiddenBlocks ?? [])
+  const title = view.title
   const contact = [basics.email, basics.phone, basics.location].filter(Boolean)
   const personal = payload.personalDetails ?? {}
   const personalRows = (
@@ -320,7 +316,7 @@ export function ResumePreview({ payload, variantId = null, editing: editingProp,
     ] as Array<[string, string | undefined]>
   ).filter((row): row is [string, string] => Boolean(row[1]))
 
-  const summaryMarked = payload.resume.summaryMarks && !variantId ? summary ?? '' : escapePlain(summary ?? '')
+  const summaryMarked = payload.resume.summaryMarks ? summary ?? '' : escapePlain(summary ?? '')
 
   /** Which blocks print: shown, and with something in them (editing also shows empty summary/skills). */
   const visible = order.filter((key) => {
