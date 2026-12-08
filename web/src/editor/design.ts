@@ -98,6 +98,18 @@ export function printPageCss(design: Design): string {
  * top of the paper) and the page count.
  */
 export function measurePages(paper: HTMLElement, design: Design): { count: number; breaks: number[] } {
+  // Editing helpers that sit in the page (AI options) never print: measure without them.
+  // Hidden and shown again in the same task, so nothing flickers.
+  const helpers = Array.from(paper.querySelectorAll<HTMLElement>('.pe-improve'))
+  helpers.forEach((el) => (el.style.display = 'none'))
+  try {
+    return measure(paper, design)
+  } finally {
+    helpers.forEach((el) => el.style.removeProperty('display'))
+  }
+}
+
+function measure(paper: HTMLElement, design: Design): { count: number; breaks: number[] } {
   const margin = marginOf(design)
   const room = paperOf(design).height - 2 * margin
   const origin = paper.getBoundingClientRect().top + margin

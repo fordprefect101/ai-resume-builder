@@ -46,6 +46,7 @@ from traces import get_trace, log_trace
 import personal_details
 from templates import TEMPLATE_IDS
 from writing import analyst as writing_analyst
+from writing import improve as writing_improve
 from writing import pipeline as writing_pipeline
 from writing import records as writing_records
 from writing import store as writing_store
@@ -226,6 +227,13 @@ class RewriteBody(BaseModel):
     projectId: str | None = None
     force: bool = False  # run again even though the story is unchanged
     replaceEdited: bool = False  # allow replacing points the person wrote or edited
+
+
+class ImprovePointBody(BaseModel):
+    section: str
+    itemId: str
+    projectId: str | None = None
+    text: str
 
 
 class UpdateBasicsBody(BaseModel):
@@ -695,22 +703,33 @@ def set_personal_details(session_id: str, body: PersonalDetailsBody, request: Re
 
 @app.patch("/resume/{session_id}/template")
 def set_template(session_id: str, body: TemplateBody, request: Request):
-    """Save the template the person picked. It changes the layout only, never the content."""
-    if body.templateId not in TEMPLATE_IDS:
+    """Save the template the person picked, or "auto" to let the app choose from what is
+    on the resume. It changes the layout only, never the content."""
+    auto = body.templateId == "auto"
+    if not auto and body.templateId not in TEMPLATE_IDS:
         raise HTTPException(status_code=400, detail="Unknown template")
     with psycopg.connect(DATABASE_URL) as conn:
         with conn.cursor() as cur:
             row = load_snapshot(cur, session_id, get_current_user(request))
             previous = normalize_payload(row[1])
-            if previous.get("templateId") == body.templateId:
+            if auto and previous.get("templateChoice") == "auto" or (
+                not auto
+                and previous.get("templateChoice") == "manual"
+                and previous.get("templateId") == body.templateId
+            ):
                 return {"sessionId": row[0], "payload": previous, "version": row[2]}
+            chosen = (
+                {**previous, "templateChoice": "auto"}
+                if auto
+                else {**previous, "templateId": body.templateId, "templateChoice": "manual"}
+            )
             saved = _save_payload(
                 cur,
                 session_id,
                 previous,
-                {**previous, "templateId": body.templateId},
+                chosen,
                 operations=[{"type": "TOOL", "tool": "set_template", "templateId": body.templateId}],
-                summary="Template changed",
+                summary="Template chosen automatically" if auto else "Template changed",
             )
         conn.commit()
     return {"sessionId": saved[0], "payload": saved[1], "version": saved[2]}
@@ -945,6 +964,39 @@ def rewrite_entry(session_id: str, body: RewriteBody, request: Request):
         "traceId": trace_id,
         "rewrite": _rewrite_summary(result),
     }
+
+
+@app.post("/resume/{session_id}/improve-point")
+def improve_point(session_id: str, body: ImprovePointBody, request: Request):
+    """Offer up to three better wordings of one point. Saves nothing: the person picks
+    one on the page and it is saved as a normal edit, so Undo works."""
+    user = get_current_user(request)
+    text = body.text.strip()
+    if not text or len(text) > writing_improve.MAX_INPUT_CHARS:
+        raise HTTPException(status_code=400, detail="Write the point first (under 600 characters).")
+    with psycopg.connect(DATABASE_URL) as conn:
+        with conn.cursor() as cur:
+            row = load_snapshot(cur, session_id, user)
+    payload = normalize_payload(row[1])
+    items = (payload["inventory"]["sections"].get(body.section) or {}).get("items") or []
+    item = next((i for i in items if i.get("id") == body.itemId), None)
+    if item is None:
+        raise HTTPException(status_code=404, detail="That entry is no longer on the resume.")
+    context = {k: item.get(k) for k in ("title", "company", "name", "organization", "institution")
+               if isinstance(item.get(k), str)}
+    if body.projectId:
+        project = next((p for p in item.get("projects") or [] if p.get("id") == body.projectId), None)
+        if project and isinstance(project.get("name"), str):
+            context["project"] = project["name"]
+    charge(request, user, "improve", session_id)
+    options, trace = writing_improve.improve_point(
+        text, context, payload.get("careerField") or "general"
+    )
+    with psycopg.connect(DATABASE_URL) as conn:
+        with conn.cursor() as cur:
+            log_trace(cur, session_id, "improve", writing_records.redact(text)[:500], trace)
+        conn.commit()
+    return {"options": options}
 
 
 @app.post("/resume/{session_id}/tools/set_skills")

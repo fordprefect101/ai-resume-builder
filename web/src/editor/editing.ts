@@ -35,4 +35,6 @@ export type PageEditing = {
   addEntry: (section: string, fields: Record<string, string>) => Promise<string | undefined>
   /** The saved id of the bullet at a position, after pending typing is saved. */
   pointId: (key: PointsKey, index: number) => Promise<string | null>
+  /** AI: up to three better wordings of a bullet's text. Saves nothing. */
+  improvePoint: (key: PointsKey, text: string) => Promise<string[]>
 }

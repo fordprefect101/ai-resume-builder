@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { caretAtStart, requestFocus, splitAtCaret } from './caret'
 import { Editable } from './Editable'
 import type { PageEditing } from './editing'
@@ -32,6 +33,64 @@ function moveTargets(payload: ResumePayload, from: PointsKey): Array<{ key: Poin
   return out.filter((t) => pointsKeyId(t.key) !== pointsKeyId(from))
 }
 
+type Improving = {
+  index: number
+  /** The text that was sent: options are dropped if the bullet changed since. */
+  text: string
+  state: 'loading' | 'done' | 'error'
+  options: string[]
+  message?: string
+}
+
+/** The AI's wordings for one bullet, shown under it. Picking one is a normal edit. */
+function ImprovePanel({
+  improving,
+  onPick,
+  onRetry,
+  onClose,
+}: {
+  improving: Improving
+  onPick: (option: string) => void
+  onRetry: () => void
+  onClose: () => void
+}) {
+  return (
+    <div className="pe-improve" role="region" aria-label="Better wordings" aria-live="polite">
+      {improving.state === 'loading' && <p className="pe-improve-note">Finding better wordings…</p>}
+      {improving.state === 'error' && <p className="pe-improve-note is-warn">{improving.message}</p>}
+      {improving.state === 'done' && improving.options.length === 0 && (
+        <p className="pe-improve-note">
+          No safe rewrite found: every option added something your bullet doesn’t say. Yours stays as it is.
+        </p>
+      )}
+      {improving.options.length > 0 && (
+        <>
+          <p className="pe-improve-note">Pick one to use it. Same facts, nothing added. Undo works as usual.</p>
+          <ul>
+            {improving.options.map((option) => (
+              <li key={option}>
+                <button type="button" onClick={() => onPick(option)}>
+                  {option}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <div className="pe-improve-actions">
+        {improving.state !== 'loading' && (
+          <button type="button" className="pe-link-button" onClick={onRetry}>
+            Try again
+          </button>
+        )}
+        <button type="button" className="pe-link-button" onClick={onClose}>
+          {improving.options.length ? 'Keep mine' : 'Close'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 type Props = {
   payload: ResumePayload
   pointsKey: PointsKey
@@ -49,6 +108,7 @@ type Props = {
  */
 export function PointList({ payload, pointsKey, fallback, editing }: Props) {
   const texts = pointTexts(payload, pointsKey, editing?.drafts ?? new Map(), fallback)
+  const [improving, setImproving] = useState<Improving | null>(null)
   if (!editing) {
     if (texts.length === 0) return null
     return (
@@ -70,7 +130,21 @@ export function PointList({ payload, pointsKey, fallback, editing }: Props) {
     const pointId = await editing.pointId(pointsKey, index)
     if (pointId) await editing.act({ type: forGood ? 'delete_point' : 'remove_point', pointId })
   }
+  const improve = async (index: number) => {
+    const text = plainText(texts[index] ?? '').trim()
+    if (!text) return
+    setImproving({ index, text, state: 'loading', options: [] })
+    try {
+      const options = await editing.improvePoint(pointsKey, text)
+      setImproving((now) => (now && now.index === index && now.text === text ? { ...now, state: 'done', options } : now))
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not improve this bullet.'
+      setImproving((now) => (now && now.index === index ? { ...now, state: 'error', message } : now))
+    }
+  }
   const menu = (index: number): MenuItem[] => [
+    { label: 'Improve with AI', onSelect: () => void improve(index) },
+    'sep',
     { label: 'Move up', disabled: index === 0, onSelect: () => editing.movePoint(pointsKey, index, index - 1) },
     {
       label: 'Move down',
@@ -176,6 +250,23 @@ export function PointList({ payload, pointsKey, fallback, editing }: Props) {
               save(next, true)
             }}
           />
+          {improving?.index === index && (
+            <ImprovePanel
+              improving={improving}
+              onPick={(option) => {
+                if (plainText(texts[index] ?? '').trim() !== improving.text) {
+                  setImproving({ ...improving, state: 'error', options: [], message: 'This bullet changed since. Try again.' })
+                  return
+                }
+                const next = [...texts]
+                next[index] = escapePlain(option)
+                setImproving(null)
+                save(next, true)
+              }}
+              onRetry={() => void improve(index)}
+              onClose={() => setImproving(null)}
+            />
+          )}
         </li>
         )}
         </Sortable>

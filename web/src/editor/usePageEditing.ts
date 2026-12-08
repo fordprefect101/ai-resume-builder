@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
+import { improvePoint } from '../api/resumeApi'
 import { isResumePayload, type ResumePayload, type SkillGroup } from '../types/resume'
 import { moveInList } from './blocks'
 import { requestFocus, takeFocusRequest } from './caret'
@@ -149,8 +150,9 @@ export function usePageEditing({ payload, sessionId, version, onSaved }: Options
         await flush()
         return shownPoints(payloadRef.current, key)[index]?.id ?? null
       },
+      improvePoint: (key, text) => improvePoint(sessionId, key, text),
     }
-  }, [queue.drafts, queue.created, enqueue, setDraft, flush])
+  }, [queue.drafts, queue.created, enqueue, setDraft, flush, sessionId])
 
   return { editing, save: queue, act: editing.act, pointAt: editing.pointId, addEntry: editing.addEntry }
 }

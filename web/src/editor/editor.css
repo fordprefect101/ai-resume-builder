@@ -615,3 +615,38 @@
   .pe-section-list li .pe-eye { opacity: 1 !important; }
 }
 @media print { .pe-phone-switch { display: none !important; } }
+
+/* Improve with AI: wordings shown under the bullet, in the editor's own look */
+.pe-page .pe-improve {
+  margin: 6px 0 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--pe-line);
+  border-left: 3px solid var(--pe-accent);
+  border-radius: var(--pe-radius);
+  background: var(--pe-surface);
+  color: var(--pe-ink);
+  font-family: var(--pe-font);
+  font-size: 13px;
+  line-height: 1.4;
+  list-style: none;
+}
+.pe-page .pe-improve-note { margin: 0 0 6px; color: var(--pe-muted); }
+.pe-page .pe-improve-note.is-warn { color: var(--pe-danger); }
+.pe-page .pe-improve ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.pe-page .pe-improve li { list-style: none; padding: 0; }
+.pe-page .pe-improve li::before { content: none; }
+.pe-page .pe-improve li > button {
+  width: 100%;
+  text-align: left;
+  padding: 7px 9px;
+  border: 1px solid var(--pe-line);
+  border-radius: var(--pe-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.pe-page .pe-improve li > button:hover,
+.pe-page .pe-improve li > button:focus-visible { border-color: var(--pe-accent); background: var(--pe-accent-soft); }
+.pe-page .pe-improve-actions { display: flex; gap: 14px; margin-top: 8px; }
+@media print { .pe-improve { display: none !important; } }

@@ -92,6 +92,23 @@ export async function setCareerField(sessionId: string, field: string): Promise<
   return parseOk(res, 'Could not save your field')
 }
 
+/** Up to three better wordings of one bullet. Saves nothing. */
+export async function improvePoint(
+  sessionId: string,
+  where: { section: string; itemId: string; projectId: string | null },
+  text: string
+): Promise<string[]> {
+  const res = await fetch(`${API_BASE}/resume/${encodeURIComponent(sessionId)}/improve-point`, {
+    ...creds,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...where, text }),
+  })
+  if (!res.ok) throw new Error(await apiErrorMessage(res, 'Could not improve this bullet'))
+  const data = (await res.json()) as { options?: string[] }
+  return data.options ?? []
+}
+
 export async function setTemplate(sessionId: string, templateId: string): Promise<ResumeResponse> {
   const res = await fetch(`${API_BASE}/resume/${encodeURIComponent(sessionId)}/template`, {
     ...creds,
