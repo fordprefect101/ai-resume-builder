@@ -77,6 +77,9 @@ function App() {
   const sessionIdRef = useRef(sessionId)
   sessionIdRef.current = sessionId
   const contentLocked = !isBasicsVerified(payload) || basicsDirty
+  // A "confirm your details" prompt is done once they are confirmed, however that
+  // happened (the form, or editing the name and contact on the page).
+  const shownStatus = !contentLocked && /confirm your personal details/i.test(status) ? '' : status
   const rewrite = useAutoRewrite(
     payload,
     sessionId,
@@ -338,7 +341,11 @@ function App() {
         setStatus('Resume imported. Still sorting a section, you can keep working.')
         void followImportCleanup(data.sessionId, data.version)
       } else {
-        setStatus('Resume imported. Confirm your personal details to continue.')
+        setStatus(
+          isBasicsVerified(data.payload as ResumePayload)
+            ? 'Resume imported.'
+            : 'Resume imported. Confirm your personal details to continue.'
+        )
       }
     } catch (err) {
       setStatus(err instanceof Error ? err.message : 'Could not read that PDF')
@@ -697,7 +704,7 @@ function App() {
     return (
       <LandingScreen
         user={user}
-        status={status}
+        status={shownStatus}
         onLogout={handleLogout}
         onOpenAuth={() => openAuth('Welcome back')}
         onOpenSaved={handleOpenSavedResume}
@@ -713,7 +720,7 @@ function App() {
     <WorkspaceScreen
       user={user}
       payload={payload}
-      status={status}
+      status={shownStatus}
       sessionId={sessionId}
       payloadText={payloadText}
       version={version}
