@@ -162,7 +162,7 @@
 .ln-paper ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .ln-paper li { position: relative; padding-left: 14px; display: flex; flex-direction: column; }
 .ln-paper li::before { content: '–'; position: absolute; left: 0; }
-.ln-swap { display: grid !important; }
+.ln-swap { display: grid; }
 .ln-weak, .ln-new { grid-area: 1 / 1; }
 .ln-weak { position: relative; align-self: start; justify-self: start; color: #62625e; }
 .ln-weak i { position: absolute; left: 0; top: 55%; height: 1.5px; background: #c2410c; }
@@ -271,3 +271,37 @@
   .ln-head .ln-link { display: none; }
 }
 .ln-sheet-copy:nth-child(2) { justify-content: flex-end; }
+
+/* Lines that write themselves in */
+.ln-w { position: relative; }
+.ln-ink { display: block; }
+.ln-ghost { position: absolute; left: 0; top: 0.35em; width: 82%; height: 0.75em; border-radius: 2px; background: #ececea; }
+.ln-paper li { padding-right: 16px; }
+.ln-tick { position: absolute; right: 0; top: 0; color: #c2410c; font-size: 11px; font-weight: 700; }
+.ln-paper-sec-gap { margin-top: 12px; }
+.ln-skills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.ln-skill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  border: 1px solid color-mix(in srgb, #c2410c calc(var(--hit, 0) * 100%), #ddddd8);
+  background: color-mix(in srgb, #c2410c calc(var(--hit, 0) * 14%), #fff);
+}
+.ln-skill.is-miss { border-color: #ddddd8; background: #fff; text-decoration: line-through; text-decoration-color: rgb(194 65 12 / calc(var(--hit, 0) * 100%)); }
+.ln-tailor-tag { position: absolute; top: 14px; right: 14px; padding: 3px 8px; border-radius: 999px; background: #c2410c; color: #fff; font-size: 10px; font-weight: 500; }
+.ln-pdf { position: absolute; z-index: 4; top: 24%; left: 50%; margin-left: -80px; width: 160px; pointer-events: none; }
+.ln-pdf-bob {
+  display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+  border-radius: 10px; background: var(--raised); color: var(--ink); border: 1px solid var(--line);
+  font-size: 13px; font-weight: 500; box-shadow: 0 18px 36px -16px rgb(0 0 0 / 35%);
+  animation: lnBob 3s ease-in-out infinite;
+}
+.ln-pdf-bob svg { color: #c2410c; }
+@keyframes lnBob { 50% { transform: translateY(-8px); } }
+@media (max-width: 900px) {
+  .ln-tick { font-size: 8px; }
+  .ln-skill { font-size: 7.5px; padding: 1px 5px; }
+  .ln-tailor-tag { font-size: 8px; top: 8px; right: 8px; }
+  .ln-pdf { margin-left: -70px; width: 140px; }
+  .ln-pdf-bob { font-size: 11px; padding: 8px 10px; }
+}

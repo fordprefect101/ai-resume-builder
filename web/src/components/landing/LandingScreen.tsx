@@ -49,6 +49,47 @@ const STEPS = [
 const EASE = [0.2, 0.8, 0.2, 1] as const
 const SPRING = { stiffness: 150, damping: 24, mass: 0.6 }
 
+/** A line that writes itself in, left to right, when the scroll reaches `at`. A grey bar holds its place before. */
+function Writes({ p, at, children, li = false }: { p: MotionValue<number>; at: number; children: ReactNode; li?: boolean }) {
+  const clipPath = useTransform(p, [at, at + 0.03], ['inset(0 100% 0 0)', 'inset(0 0% 0 0)'])
+  const ghost = useTransform(p, [at, at + 0.03], [1, 0])
+  const inner = (
+    <>
+      <motion.span className="ln-ghost" style={{ opacity: ghost }} aria-hidden="true" />
+      <motion.span className="ln-ink" style={{ clipPath }}>
+        {children}
+      </motion.span>
+    </>
+  )
+  return li ? <li className="ln-w">{inner}</li> : <div className="ln-w">{inner}</div>
+}
+
+/** A tick that pops in next to a line once it has been checked against a fact. */
+function Tick({ p, at }: { p: MotionValue<number>; at: number }) {
+  const scale = useTransform(p, [at, at + 0.015, at + 0.03], [0, 1.3, 1])
+  const opacity = useTransform(p, [at, at + 0.01], [0, 1])
+  return (
+    <motion.span className="ln-tick" style={{ scale, opacity }} aria-hidden="true">
+      ✓
+    </motion.span>
+  )
+}
+
+/** A skill on the page: lights up if the job asks for it, fades if it does not. */
+function Skill({ p, at, hit, children }: { p: MotionValue<number>; at: number; hit: boolean; children: ReactNode }) {
+  const glow = useTransform(p, [at, at + 0.02], [0, 1])
+  const fade = useTransform(p, [at, at + 0.02], [1, 0.3])
+  return hit ? (
+    <motion.span className="ln-skill" style={{ ['--hit' as string]: glow }}>
+      {children}
+    </motion.span>
+  ) : (
+    <motion.span className="ln-skill is-miss" style={{ opacity: fade, ['--hit' as string]: glow }}>
+      {children}
+    </motion.span>
+  )
+}
+
 function Segment({ p, index }: { p: MotionValue<number>; index: number }) {
   const at = 0.42 + index * 0.028
   const opacity = useTransform(p, [at - 0.01, at], [0.15, 1])
@@ -136,8 +177,15 @@ export function LandingScreen({
   const fallY = useTransform(p, [0.62, 0.7], [0, 420])
   const fallRotate = useTransform(p, [0.62, 0.7], [0, 10])
   const fallOpacity = useTransform(p, [0.66, 0.7], [1, 0])
-  const score = useTransform(p, [0.42, 0.7], [54, 92], { clamp: true })
-  const scoreText = useTransform(score, (v) => String(Math.round(v)))
+  const score = useTransform(p, [0.18, 0.34, 0.42, 0.7, 0.8, 0.88], [0, 54, 54, 92, 92, 94])
+  const scoreText = useTransform(score, (v) => (v < 1 ? '—' : String(Math.round(v))))
+  // Before 01: an old PDF hovers over an empty page, then drops in.
+  const pdfY = useTransform(p, [0.12, 0.19], [0, 120])
+  const pdfScale = useTransform(p, [0.12, 0.19], [1, 0.5])
+  const pdfOpacity = useTransform(p, [0.15, 0.19], [1, 0])
+  // 03: a tag says who this copy is for.
+  const tagY = useTransform(p, [0.76, 0.8], [-12, 0])
+  const tagOpacity = useTransform(p, [0.76, 0.8], [0, 1])
   // 03: copies fan out behind the page for other jobs.
   const fan = useTransform(p, [0.74, 0.9], [0, 1])
   const leftX = useTransform(fan, (v) => `${-v * 30}%`)
@@ -284,7 +332,7 @@ export function LandingScreen({
               </span>
               <span className="ln-window-score">
                 <motion.b>{scoreText}</motion.b>
-                <small>/100</small>
+                <small>{step === 2 ? '% match' : '/100'}</small>
               </span>
             </div>
             <div className="ln-window-body">
@@ -309,41 +357,84 @@ export function LandingScreen({
                   <span>Zeta · Growth</span>
                 </motion.div>
                 <motion.article className="ln-sheet ln-paper" style={{ scale: paperScale, x: paperX }}>
+                  <motion.span className="ln-tailor-tag" style={{ y: tagY, opacity: tagOpacity }}>
+                    Tailored · Acme PM
+                  </motion.span>
                   <div className="ln-paper-name">Ananya Kulkarni</div>
-                  <div className="ln-paper-meta">Bengaluru · linkedin.com/in/ananya</div>
+                  <Writes p={p} at={0.18}>
+                    <span className="ln-paper-meta">Bengaluru · linkedin.com/in/ananya</span>
+                  </Writes>
                   <hr />
                   <div className="ln-paper-sec">EXPERIENCE</div>
-                  <div className="ln-paper-row">
-                    <b>Product Marketing Manager</b>
-                    <span>2022 — now</span>
-                  </div>
-                  <div className="ln-paper-org">Lumen Health</div>
+                  <Writes p={p} at={0.2}>
+                    <span className="ln-paper-row">
+                      <b>Product Marketing Manager</b>
+                      <span>2022 — now</span>
+                    </span>
+                  </Writes>
+                  <Writes p={p} at={0.21}>
+                    <span className="ln-paper-org">Lumen Health</span>
+                  </Writes>
                   <ul>
-                    <li className="ln-swap">
-                      <motion.span className="ln-weak" style={{ opacity: weakOpacity }}>
-                        Responsible for handling onboarding emails.
-                        <motion.i style={{ width: strike }} />
-                      </motion.span>
-                      <motion.span className="ln-new" style={{ opacity: newOpacity, x: newX }}>
-                        Rewrote onboarding emails, lifting week-one activation from <b className="ln-mark">31% to 44%</b>.
-                      </motion.span>
+                    <li>
+                      <Writes p={p} at={0.23}>
+                        <span className="ln-swap">
+                          <motion.span className="ln-weak" style={{ opacity: weakOpacity }}>
+                            Responsible for handling onboarding emails.
+                            <motion.i style={{ width: strike }} />
+                          </motion.span>
+                          <motion.span className="ln-new" style={{ opacity: newOpacity, x: newX }}>
+                            Rewrote onboarding emails, lifting week-one activation from <b className="ln-mark">31% to 44%</b>.
+                          </motion.span>
+                        </span>
+                      </Writes>
+                      <Tick p={p} at={0.6} />
                     </li>
-                    <li>Led a teleconsultation plan that reached 48,000 paying members in a year.</li>
+                    <li>
+                      <Writes p={p} at={0.25}>
+                        Led a teleconsultation plan that reached 48,000 paying members in a year.
+                      </Writes>
+                      <Tick p={p} at={0.63} />
+                    </li>
                     <motion.li className="ln-fake" style={{ y: fallY, rotate: fallRotate, opacity: fallOpacity, marginBottom: fakeGap }}>
                       <motion.span className="ln-fake-ring" style={{ opacity: flag }} />
-                      Grew revenue 300% in six months.
+                      <Writes p={p} at={0.27}>Grew revenue 300% in six months.</Writes>
                       <motion.em style={{ opacity: flag }}>No fact backs this up</motion.em>
                     </motion.li>
-                    <li>Ran 22 pricing tests with the growth team.</li>
+                    <li>
+                      <Writes p={p} at={0.29}>Ran 22 pricing tests with the growth team.</Writes>
+                      <Tick p={p} at={0.66} />
+                    </li>
                   </ul>
-                  <div className="ln-paper-bar" style={{ width: '88%' }} />
-                  <div className="ln-paper-bar" style={{ width: '70%' }} />
+                  <div className="ln-paper-sec ln-paper-sec-gap">SKILLS</div>
+                  <Writes p={p} at={0.31}>
+                    <span className="ln-skills">
+                      <Skill p={p} at={0.8} hit>
+                        Lifecycle email
+                      </Skill>
+                      <Skill p={p} at={0.82} hit>
+                        SQL
+                      </Skill>
+                      <Skill p={p} at={0.84} hit>
+                        A/B testing
+                      </Skill>
+                      <Skill p={p} at={0.86} hit={false}>
+                        Figma
+                      </Skill>
+                    </span>
+                  </Writes>
                   <div className="ln-meter" aria-hidden="true">
                     {Array.from({ length: 10 }, (_, i) => (
                       <Segment key={i} p={p} index={i} />
                     ))}
                   </div>
                 </motion.article>
+                <motion.div className="ln-pdf" style={{ y: pdfY, scale: pdfScale, opacity: pdfOpacity }} aria-hidden="true">
+                  <span className="ln-pdf-bob">
+                    <FilePdf size={22} weight="fill" />
+                    old-resume.pdf
+                  </span>
+                </motion.div>
                 <motion.div className="ln-fly" style={{ left: flyLeft, top: flyTop, opacity: flyOpacity }}>
                   31% → 44%
                 </motion.div>
