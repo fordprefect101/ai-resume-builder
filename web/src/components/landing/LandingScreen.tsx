@@ -140,11 +140,12 @@ export function LandingScreen({
   const scoreText = useTransform(score, (v) => String(Math.round(v)))
   // 03: copies fan out behind the page for other jobs.
   const fan = useTransform(p, [0.74, 0.9], [0, 1])
-  const leftX = useTransform(fan, (v) => `${-v * 40}%`)
+  const leftX = useTransform(fan, (v) => `${-v * 30}%`)
   const leftRotate = useTransform(fan, (v) => -v * 6)
-  const rightX = useTransform(fan, (v) => `${v * 40}%`)
+  const rightX = useTransform(fan, (v) => `${v * 30}%`)
   const rightRotate = useTransform(fan, (v) => v * 6)
   const copyOpacity = useTransform(p, [0.74, 0.78], [0, 1])
+  const copyScale = useTransform(p, [0.74, 0.9], [1, 0.72])
   const paperScale = useTransform(p, [0.74, 0.9], [1, 0.8])
   const [narrow] = useState(() => window.matchMedia?.('(max-width: 900px)').matches ?? false)
   const paperX = useTransform(p, [0.14, 0.26, 0.72, 0.78], [0, narrow ? 0 : 70, narrow ? 0 : 70, 0])
@@ -301,10 +302,10 @@ export function LandingScreen({
               </motion.aside>
 
               <div className="ln-desk">
-                <motion.div className="ln-sheet ln-sheet-copy" style={{ x: leftX, rotate: leftRotate, opacity: copyOpacity, scale: 0.8 }}>
+                <motion.div className="ln-sheet ln-sheet-copy" style={{ x: leftX, rotate: leftRotate, opacity: copyOpacity, scale: copyScale }}>
                   <span>Acme · PM</span>
                 </motion.div>
-                <motion.div className="ln-sheet ln-sheet-copy" style={{ x: rightX, rotate: rightRotate, opacity: copyOpacity, scale: 0.8 }}>
+                <motion.div className="ln-sheet ln-sheet-copy" style={{ x: rightX, rotate: rightRotate, opacity: copyOpacity, scale: copyScale }}>
                   <span>Zeta · Growth</span>
                 </motion.div>
                 <motion.article className="ln-sheet ln-paper" style={{ scale: paperScale, x: paperX }}>

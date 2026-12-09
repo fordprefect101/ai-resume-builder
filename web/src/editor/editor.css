@@ -1208,3 +1208,7 @@
   .pe-keys { flex: 1; flex-wrap: nowrap; }
   .pe-shell .pe-resumes-button { max-width: 150px; }
 }
+/* Look tiles: the column fits the 116px picture plus the tile's padding and border */
+.pe-look-grid { grid-template-columns: repeat(auto-fill, 130px); gap: 12px; }
+.pe-shell .pe-look { box-sizing: border-box; width: 130px; overflow: hidden; }
+.pe-look-thumb { flex: none; }
