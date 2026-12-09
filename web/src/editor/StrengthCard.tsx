@@ -20,26 +20,19 @@ function highlight(editIds: string[]) {
   window.setTimeout(() => els.forEach((el) => el.classList.remove('pe-flag')), 6000)
 }
 
-function Ring({ score }: { score: number }) {
-  const r = 20
-  const c = 2 * Math.PI * r
-  const tone = score >= 85 ? 'good' : score >= 60 ? 'ok' : 'low'
+/** A 10-segment meter; the segment the score is inside lights in the signal colour. */
+function Meter({ score }: { score: number }) {
+  const lit = Math.floor(score / 10)
   return (
-    <svg className={`pe-ring pe-ring-${tone}`} width="52" height="52" viewBox="0 0 52 52" aria-hidden="true">
-      <circle cx="26" cy="26" r={r} className="pe-ring-track" />
-      <circle
-        cx="26"
-        cy="26"
-        r={r}
-        className="pe-ring-value"
-        strokeDasharray={c}
-        strokeDashoffset={c * (1 - score / 100)}
-        transform="rotate(-90 26 26)"
-      />
-      <text x="26" y="30" textAnchor="middle">
-        {score}
-      </text>
-    </svg>
+    <div className="pe-meter" aria-hidden="true">
+      {Array.from({ length: 10 }, (_, i) => (
+        <span
+          key={i}
+          className={i < lit ? 'is-on' : i === lit && score % 10 > 0 ? 'is-hot' : undefined}
+          style={{ animationDelay: `${(0.1 + i * 0.06).toFixed(2)}s` }}
+        />
+      ))}
+    </div>
   )
 }
 
@@ -84,7 +77,7 @@ export function StrengthCard({ payload, pages, onFit, onContact }: Props) {
   const row = (check: Check) => (
     <li key={check.id} className={check.ok ? 'is-ok' : 'is-todo'}>
       <span className="pe-check-mark" aria-hidden="true">
-        {check.ok ? '✓' : '•'}
+        {check.ok ? '■' : '□'}
       </span>
       <span className="pe-check-text">
         <b>{check.title}</b>
@@ -104,27 +97,23 @@ export function StrengthCard({ payload, pages, onFit, onContact }: Props) {
   )
 
   return (
-    <section className="pe-strength" aria-label="Resume strength">
-      <div className="pe-strength-head">
-        <Ring score={score} />
-        <div>
-          <h2>
-            Resume strength
-            {delta !== null && delta !== 0 && (
-              <span className={`pe-delta ${delta > 0 ? 'is-up' : 'is-down'}`}>
-                {delta > 0 ? '+' : ''}
-                {delta}
-              </span>
-            )}
-          </h2>
-          <p>Checked as you type. No AI.</p>
-        </div>
+    <section className="pe-strength" aria-label={`Resume strength ${score} out of 100`}>
+      <span className="pe-step-label pe-strength-label">
+        01 strength<span>no ai · live</span>
+      </span>
+      <div className="pe-strength-read">
+        <span className="pe-strength-digits">{String(score).padStart(3, '0')}</span>
+        {delta !== null && delta !== 0 && (
+          <span className={`pe-delta ${delta > 0 ? 'is-up' : 'is-down'}`}>
+            {delta > 0 ? '+' : ''}
+            {delta}
+          </span>
+        )}
+        <span className="pe-strength-todo">{todo.length === 0 ? 'all clear' : `${todo.length} to fix`}</span>
       </div>
+      <Meter score={score} />
       {next.length > 0 ? (
-        <>
-          <h3 className="pe-panel-heading">Next to fix</h3>
-          <ul className="pe-checks">{next.map(row)}</ul>
-        </>
+        <ul className="pe-checks">{next.map(row)}</ul>
       ) : (
         <p className="pe-panel-note">Everything checks out.</p>
       )}

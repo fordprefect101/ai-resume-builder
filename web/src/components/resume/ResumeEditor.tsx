@@ -322,6 +322,8 @@ type Props = {
   onConfirmBasics: (basics: BasicsInput) => void
   onBasicsDirtyChange: (dirty: boolean) => void
   onMoveSection: (section: string, direction: -1 | 1) => void
+  /** Inside the editor, where the page and "On this page" already reorder and show skills: hide those copies. */
+  compact?: boolean
   onMoveItem: (section: string, itemId: string, direction: -1 | 1) => void
   onToggleItem: (section: string, itemId: string, included: boolean) => void
   onStartVoice: () => void
@@ -353,6 +355,7 @@ export function ResumeEditor({
   onConfirmBasics,
   onBasicsDirtyChange,
   onMoveSection,
+  compact = false,
   onMoveItem,
   onToggleItem,
   onStartVoice,
@@ -414,6 +417,7 @@ export function ResumeEditor({
           </p>
         )}
 
+      {!compact && (
       <section className="editor-card">
         <h3>Skills</h3>
         <div className="skill-chips">
@@ -424,11 +428,13 @@ export function ResumeEditor({
           )}
         </div>
       </section>
+      )}
 
       <div className="editor-section-list">
         {sectionOrder.map((sectionKey, index) => {
           const section = sections[sectionKey]
           if (!section) return null
+          if (compact && section.items.length === 0) return null
           const included = new Set(includedIds[sectionKey] ?? [])
 
           return (
@@ -438,6 +444,7 @@ export function ResumeEditor({
                   <span className="section-position">{index + 1}</span>
                   <h3>{section.title}</h3>
                 </div>
+                {!compact && (
                 <div className="order-buttons" aria-label={`Reorder ${section.title}`}>
                   <button
                     type="button"
@@ -458,6 +465,7 @@ export function ResumeEditor({
                     ↓
                   </button>
                 </div>
+                )}
               </header>
 
               {section.items.length === 0 ? (
@@ -484,6 +492,7 @@ export function ResumeEditor({
                               <small>{isIncluded ? 'Shown on resume' : 'Hidden'}</small>
                             </span>
                           </label>
+                          {!compact && (
                           <div
                             className="order-buttons"
                             aria-label={`Reorder ${itemLabel(sectionKey, item)}`}
@@ -508,6 +517,7 @@ export function ResumeEditor({
                               ↓
                             </button>
                           </div>
+                          )}
                         </div>
                         {(sectionKey === 'experience' || sectionKey === 'projects') && (
                           <RewriteLine

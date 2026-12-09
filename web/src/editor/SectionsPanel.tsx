@@ -85,7 +85,7 @@ export function SectionsPanel({ payload, editor, disabled, onJump }: Props) {
 
   return (
     <nav className="pe-panel" aria-label="Sections">
-      <h2 className="pe-panel-heading">On this page</h2>
+      <h2 className="pe-panel-heading">02 on this page</h2>
       <SortList
         ids={ids}
         onMove={(from, to) =>

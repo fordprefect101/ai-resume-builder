@@ -267,17 +267,22 @@
   display: grid;
   place-items: center;
   padding: var(--space-5);
-  background: rgb(41 38 33 / 36%);
+  background: rgb(0 0 0 / 38%);
+  animation: authFade 0.2s ease both;
 }
 
 .auth-card {
-  width: min(400px, 100%);
+  width: min(420px, 100%);
   padding: var(--space-6);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow);
+  border: 0;
+  border-radius: 4px;
+  background: var(--module);
+  box-shadow: var(--pop);
+  animation: authIn 0.3s var(--snap) both;
 }
+
+@keyframes authFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes authIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
 .auth-heading {
   display: flex;
@@ -287,7 +292,9 @@
 }
 
 .auth-heading h2 {
-  font-size: 24px;
+  font-size: 30px;
+  font-weight: 400;
+  letter-spacing: -0.03em;
 }
 
 .auth-heading button {
@@ -310,8 +317,11 @@
 .auth-status {
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
-  background: var(--amber-soft);
-  color: #7a5a1e;
+  background: var(--raised);
+  box-shadow: inset 2px 0 0 var(--signal);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
 }
 
 .auth-dev-link {
@@ -322,8 +332,8 @@
   display: inline-flex;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
-  background: var(--sage-soft);
-  color: #3f5340;
+  background: var(--raised);
+  color: var(--ink);
   font-size: 13px;
   text-decoration: none;
   word-break: break-all;
@@ -337,23 +347,33 @@
 
 .auth-form label {
   display: grid;
-  gap: var(--space-1);
+  gap: 6px;
   color: var(--muted);
-  font-size: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
 }
 
 .auth-form input {
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface-raised);
+  height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--canvas);
+  box-shadow: var(--recess);
   color: var(--ink);
+  font-family: var(--font-body);
   font-size: 15px;
+}
+
+.auth-form input:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--signal), 0 0 0 3px var(--signal-soft);
 }
 
 .auth-form .primary-action {
   margin-top: var(--space-1);
-  padding: 11px 14px;
+  height: 50px;
+  padding: 0 16px;
 }
 
 .auth-switch {
@@ -1732,27 +1752,30 @@
   gap: 10px;
   width: 100%;
   padding: 10px 14px;
-  border: 1px solid #dadce0;
-  border-radius: 6px;
+  height: 50px;
+  border: 1px solid #747775;
+  border-radius: 4px;
   background: #fff;
   color: #1f1f1f;
+  box-shadow: none;
   font: inherit;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
 }
-.auth-google:hover { background: #f8f9fa; }
+.auth-google:hover:not(:disabled) { background: #f8f9fa; color: #1f1f1f; }
+/* Google's own dark button in dark mode. */
+:root[data-theme='dark'] .auth-google { background: #131314; border-color: #8e918f; color: #e3e3e3; }
+:root[data-theme='dark'] .auth-google:hover:not(:disabled) { background: #1f1f1f; color: #e3e3e3; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .auth-google { background: #131314; border-color: #8e918f; color: #e3e3e3; }
+  :root:not([data-theme='light']) .auth-google:hover:not(:disabled) { background: #1f1f1f; color: #e3e3e3; }
+}
 .auth-or {
   margin: 4px 0;
   text-align: center;
   color: var(--muted);
-  font-size: 0.9em;
+  font-family: var(--font-mono);
+  font-size: 11px;
 }
 
-/* Connect your own AI (MCP keys) */
-.connect-ai summary { cursor: pointer; font-weight: 600; }
-.connect-ai-row { display: flex; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
-.connect-ai-row input { flex: 1; min-width: 120px; padding: 6px 8px; border: 1px solid #d9d9d6; border-radius: 6px; font: inherit; }
-.connect-ai-fresh code { display: block; padding: 8px; background: #f4f4f2; border-radius: 6px; font-size: 12px; word-break: break-all; user-select: all; }
-.connect-ai-keys { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 6px; }
-.connect-ai-keys li { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
-.connect-ai-keys li button { flex: none; white-space: nowrap; }
+

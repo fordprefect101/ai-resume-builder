@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ResumeSwitcher } from './ResumeSwitcher'
 import type { AuthUser } from '../../api/authApi'
 import type { BasicsInput, ResumePayload } from '../../types/resume'
@@ -16,7 +16,10 @@ import { PageBreaks } from '../../editor/PageBreaks'
 import { StrengthCard } from '../../editor/StrengthCard'
 import { PersonalDetailsForm } from '../resume/PersonalDetailsForm'
 import { IntelligencePanel } from '../intelligence'
-import { ConnectAiPanel } from '../intelligence/ConnectAiPanel'
+import { AccountMenu } from './AccountMenu'
+import { CommandBar } from './CommandBar'
+import { HistoryPopover } from './HistoryPopover'
+import { useTheme } from '../../editor/useTheme'
 import { VoiceOrb, type VoiceMood } from '../voice'
 
 type Props = {
@@ -146,76 +149,103 @@ export function WorkspaceScreen({
           : ''
 
   const tabs = [
-    ['edit', 'Edit'],
-    ['design', 'Design'],
-    ['tailor', 'Tailor'],
+    ['edit', '01 edit'],
+    ['design', '02 design'],
+    ['tailor', '03 tailor'],
   ] as const
+  const tabIndex = tabs.findIndex(([id]) => id === tab)
+  const { theme, toggle: toggleTheme } = useTheme()
 
   return (
     <main className="pe-shell" data-phone-view={phoneView}>
       <header className="pe-topbar">
-        <div className="pe-topbar-left">
-          <button type="button" className="pe-home" onClick={onGoHome} title="Home">
-            Resume
-          </button>
-          <ResumeSwitcher
-            sessionId={sessionId}
-            payload={payload}
-            enabled={realResume && !contentLocked}
-            onPayload={onPayloadUpdate}
-            onStatus={onStatus}
-          />
+        <button type="button" className="pe-brand" onClick={onGoHome} title="Home">
+          resume
+          <br />
+          builder
+        </button>
+        <ResumeSwitcher
+          sessionId={sessionId}
+          payload={payload}
+          enabled={realResume && !contentLocked}
+          onPayload={onPayloadUpdate}
+          onStatus={onStatus}
+        />
+        <div className="pe-mode-module">
+          <nav className="pe-mode" aria-label="Mode" style={{ '--knob': tabIndex } as CSSProperties}>
+            <span className="pe-mode-knob" aria-hidden="true" />
+            {tabs.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className={tab === id ? 'is-current' : undefined}
+                aria-current={tab === id ? 'page' : undefined}
+                onClick={() => setTab(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
         </div>
-        <nav className="pe-tabs" aria-label="Mode">
-          {tabs.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              className={tab === id ? 'is-current' : undefined}
-              aria-current={tab === id ? 'page' : undefined}
-              onClick={() => setTab(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
-        <div className="pe-topbar-right">
+        <div className="pe-keys">
           <span className={`pe-save pe-save-${save.state}`} role="status" aria-live="polite">
-            {saveLabel}
+            {saveLabel && <span className="pe-led" aria-hidden="true" />}
+            {saveLabel.toLowerCase()}
           </span>
           <button
             type="button"
-            className="pe-quiet"
+            className="pe-key pe-mono"
             title="Undo the last change"
+            aria-label="Undo"
             disabled={!realResume}
             onClick={() => void undoOrRedo('undo')}
           >
-            Undo
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" aria-hidden="true">
+              <path d="M9 14L4 9l5-5" />
+              <path d="M4 9h10a6 6 0 0 1 0 12h-3" />
+            </svg>
           </button>
           <button
             type="button"
-            className="pe-quiet"
+            className="pe-key pe-mono"
             title="Redo the last change"
+            aria-label="Redo"
             disabled={!realResume}
             onClick={() => void undoOrRedo('redo')}
           >
-            Redo
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" aria-hidden="true">
+              <path d="M15 14l5-5-5-5" />
+              <path d="M20 9H10a6 6 0 0 0 0 12h3" />
+            </svg>
+          </button>
+          <HistoryPopover
+            sessionId={sessionId}
+            disabled={!realResume}
+            onPayload={onPayloadUpdate}
+            onStatus={onStatus}
+          />
+          <button
+            type="button"
+            className="pe-key pe-mono"
+            aria-label={theme === 'dark' ? 'Switch to light' : 'Switch to dark'}
+            title={theme === 'dark' ? 'Switch to light' : 'Switch to dark'}
+            onClick={toggleTheme}
+          >
+            {theme === 'dark' ? 'lt' : 'dk'}
           </button>
           {!user && (
-            <button type="button" onClick={onSaveToAccount}>
-              Keep this
+            <button type="button" className="pe-key" onClick={onSaveToAccount}>
+              keep this
             </button>
           )}
-          <button type="button" className="pe-primary" onClick={onDownloadPdf}>
-            Download PDF
+          <button type="button" className="pe-key-ink pe-pdf" onClick={onDownloadPdf}>
+            pdf <span aria-hidden="true">↓</span>
           </button>
           {user ? (
-            <button type="button" className="pe-quiet" onClick={onLogout} title={user.email}>
-              Log out
-            </button>
+            <AccountMenu user={user} canConnectAi={realResume} onLogout={onLogout} onStatus={onStatus} />
           ) : (
-            <button type="button" className="pe-quiet" onClick={onOpenAuth}>
-              Log in
+            <button type="button" className="pe-key pe-mono" onClick={onOpenAuth}>
+              log in
             </button>
           )}
         </div>
@@ -296,7 +326,9 @@ export function WorkspaceScreen({
                 />
               )}
               <details className="pe-more" open={contentLocked}>
-                <summary>{contentLocked ? 'Contact details' : 'Contact details, voice and AI rewrite'}</summary>
+                <summary>
+                  <span className="pe-step-label">{contentLocked ? '01 contact details' : '03 contact, voice and ai rewrite'}</span>
+                </summary>
                 <div className="pe-more-body">
                   <div className="pe-voice">
                     <VoiceOrb mood={voiceMood} caption={voiceCaption} size="sm" />
@@ -343,6 +375,7 @@ export function WorkspaceScreen({
                     onToggleItem={onToggleItem}
                     onStartVoice={onStartVoice}
                     rewrite={rewrite}
+                    compact
                   />
                   <small className="pe-panel-note">{AI_DATA_NOTICE}</small>
                 </div>
@@ -363,7 +396,6 @@ export function WorkspaceScreen({
             />
           )}
 
-          {tab === 'tailor' && user && realResume && <ConnectAiPanel onStatus={onStatus} />}
           {tab === 'tailor' && (
             <IntelligencePanel
               sessionId={sessionId}
@@ -389,6 +421,9 @@ export function WorkspaceScreen({
             />
           </div>
           {canEdit && <FloatingToolbar pageRef={pageRef} />}
+          {canEdit && (
+            <CommandBar sessionId={sessionId} disabled={!canEdit} onPayload={onPayloadUpdate} onStatus={onStatus} />
+          )}
         </section>
       </div>
 

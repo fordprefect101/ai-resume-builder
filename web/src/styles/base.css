@@ -38,10 +38,10 @@ h2,
 h3 {
   margin: 0;
   font-family: var(--font-display);
-  font-weight: 650;
+  font-weight: 500;
   color: var(--ink);
   letter-spacing: -0.03em;
-  line-height: 1.15;
+  line-height: 1.1;
 }
 
 p {
@@ -55,23 +55,33 @@ textarea {
 }
 
 a {
-  color: var(--terracotta-deep);
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
+a:hover {
+  color: var(--signal);
 }
 
 button {
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-sm);
-  background: var(--surface);
+  background: var(--raised);
   color: var(--ink);
   cursor: pointer;
+  box-shadow: var(--key);
   transition:
-    border-color 0.15s ease,
-    background 0.15s ease,
-    color 0.15s ease;
+    transform 0.12s var(--snap),
+    box-shadow 0.12s var(--snap),
+    color 0.2s ease;
 }
 
 button:hover:not(:disabled) {
-  border-color: var(--border-strong);
+  color: var(--signal);
+}
+
+button:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: var(--key-down);
 }
 
 button:disabled {
@@ -79,17 +89,22 @@ button:disabled {
   opacity: 0.4;
 }
 
+button:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+
 .primary-action,
 .voice-add-button {
-  border-color: var(--terracotta);
-  background: var(--terracotta);
-  color: #fffaf6;
+  background: var(--ink);
+  color: var(--ink-on);
+  font-weight: 500;
 }
 
 .primary-action:hover:not(:disabled),
 .voice-add-button:hover:not(:disabled) {
-  border-color: var(--terracotta-deep);
-  background: var(--terracotta-deep);
+  background: var(--ink);
+  color: var(--ink-on);
 }
 
 .ghost-action {
@@ -98,9 +113,13 @@ button:disabled {
   color: var(--muted);
 }
 
+.ghost-action {
+  box-shadow: none;
+}
+
 .ghost-action:hover:not(:disabled) {
-  color: var(--ink);
-  background: rgb(41 38 33 / 4%);
+  color: var(--signal);
+  background: transparent;
 }
 
 .eyebrow {

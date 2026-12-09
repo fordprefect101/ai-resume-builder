@@ -1,19 +1,6 @@
 import { useState } from 'react'
 import type { ResumePayload } from '../../types/resume'
-import {
-  analyzeJobDescription,
-  getClaimProvenance,
-  getVersionHistory,
-  mutateResume,
-  restoreVersion,
-  type VersionEntry,
-} from '../../api/resumeApi'
-
-type ChatEntry = {
-  role: 'user' | 'assistant'
-  text: string
-  diff?: string[]
-}
+import { analyzeJobDescription, getClaimProvenance } from '../../api/resumeApi'
 
 type Props = {
   sessionId: string
@@ -23,74 +10,15 @@ type Props = {
   onStatus: (msg: string) => void
 }
 
-export function IntelligencePanel({
-  sessionId,
-  payload,
-  contentLocked,
-  onPayload,
-  onStatus,
-}: Props) {
-  const [input, setInput] = useState('')
+/**
+ * The Tailor tab: a resume for one job (a new resume, opened; Main stays as it is),
+ * and where each line came from. Changing things in plain words lives in the ⌘K bar;
+ * history sits next to Undo.
+ */
+export function IntelligencePanel({ sessionId, payload, contentLocked, onPayload, onStatus }: Props) {
   const [jdText, setJdText] = useState('')
   const [busy, setBusy] = useState(false)
-  const [chat, setChat] = useState<ChatEntry[]>([])
-  const [versions, setVersions] = useState<VersionEntry[]>([])
-  const [provenance, setProvenance] = useState<{ claim: string; facts: string[] } | null>(
-    null
-  )
-
-  async function handleMutate() {
-    const text = input.trim()
-    if (!text || contentLocked) return
-    setBusy(true)
-    setChat((prev) => [...prev, { role: 'user', text }])
-    setInput('')
-    try {
-      const res = await mutateResume(sessionId, text)
-      const reply =
-        res.clarification ||
-        (res.diff?.length
-          ? `Applied:\n${res.diff.map((d) => `• ${d}`).join('\n')}`
-          : 'No changes applied.')
-      setChat((prev) => [
-        ...prev,
-        { role: 'assistant', text: reply, diff: res.diff },
-      ])
-      if (res.payload && res.mutated) {
-        onPayload(res.payload, res.version)
-      }
-      onStatus(res.mutated ? 'Career data updated' : 'Awaiting clarification')
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'That change did not work'
-      setChat((prev) => [...prev, { role: 'assistant', text: msg }])
-      onStatus(msg)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function loadVersions() {
-    try {
-      const res = await getVersionHistory(sessionId)
-      setVersions(res.versions)
-    } catch (err) {
-      onStatus(err instanceof Error ? err.message : 'Could not load versions')
-    }
-  }
-
-  async function handleRestore(version: number) {
-    setBusy(true)
-    try {
-      const res = await restoreVersion(sessionId, version)
-      onPayload(res.payload, res.version)
-      onStatus(`Went back to the version from ${version === 0 ? 'the start' : `step ${version}`}`)
-      await loadVersions()
-    } catch (err) {
-      onStatus(err instanceof Error ? err.message : 'Restore failed')
-    } finally {
-      setBusy(false)
-    }
-  }
+  const [provenance, setProvenance] = useState<{ claim: string; facts: string[] } | null>(null)
 
   async function handleJdAnalyze() {
     if (!jdText.trim() || contentLocked) return
@@ -98,7 +26,8 @@ export function IntelligencePanel({
     try {
       const res = await analyzeJobDescription(sessionId, jdText)
       onPayload(res.payload, res.version)
-      onStatus('Made a new resume for that job and opened it. Switch resumes from the name at the top.')
+      setJdText('')
+      onStatus('Made a resume for that job and opened it. Your main resume is unchanged.')
     } catch (err) {
       onStatus(err instanceof Error ? err.message : 'Could not tailor to that job')
     } finally {
@@ -110,102 +39,53 @@ export function IntelligencePanel({
     try {
       const res = await getClaimProvenance(sessionId, claimId)
       const claim = res.claim as { content?: string }
-      const facts = (res.facts as Array<{ content?: string }>).map(
-        (f) => f.content || ''
-      )
+      const facts = (res.facts as Array<{ content?: string }>).map((f) => f.content || '')
       setProvenance({ claim: claim.content || '', facts: facts.filter(Boolean) })
     } catch (err) {
       onStatus(err instanceof Error ? err.message : 'Could not show where this line came from')
     }
   }
 
-  // Every line the person can ask about: points and generated lines alike.
   const lines = (payload.claims ?? []).filter((c) => c.content)
 
-  function when(iso: string | null) {
-    if (!iso) return 'Earlier'
-    const d = new Date(iso)
-    return Number.isNaN(d.getTime()) ? 'Earlier' : d.toLocaleString()
-  }
-
   return (
-    <section className="intelligence-panel">
-      <header>
-        <p className="eyebrow">Smart tools</p>
-        <h2>Change your resume in plain words</h2>
-      </header>
-
-      <div className="intel-chat-log">
-        {chat.length === 0 && (
-          <p className="muted">
-            Type what you want changed, for example &quot;Add Redis to my ChaiShots
-            project&quot; or &quot;Move AWS above Docker in skills&quot;.
-          </p>
-        )}
-        {chat.map((entry, i) => (
-          <div key={`${entry.role}-${i}`} className={`intel-msg intel-msg-${entry.role}`}>
-            <strong>{entry.role === 'user' ? 'You' : 'Assistant'}</strong>
-            <pre>{entry.text}</pre>
-          </div>
-        ))}
-      </div>
-
-      <div className="intel-input-row">
-        <textarea
-          value={input}
-          disabled={contentLocked || busy}
-          placeholder="What should change?"
-          rows={3}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void handleMutate()
-          }}
-        />
+    <>
+      <section className="pe-module tailor-job">
+        <span className="pe-step-label">01 job</span>
+        <h2>A resume for one job.</h2>
+        <p className="pe-panel-note">Paste the job. You get a new resume aimed at it, and your main one stays as it is.</p>
+        <label className="pe-recessed-label">
+          job description
+          <textarea
+            value={jdText}
+            disabled={contentLocked || busy}
+            placeholder="Paste the job description…"
+            rows={8}
+            onChange={(e) => setJdText(e.target.value)}
+          />
+        </label>
         <button
           type="button"
-          className="primary-action"
-          disabled={contentLocked || busy || !input.trim()}
-          onClick={() => void handleMutate()}
-        >
-          Make the change
-        </button>
-      </div>
-
-      <details className="intel-section">
-        <summary>Tailor to a job</summary>
-        <p className="muted">
-          Paste a job description. You get a separate version of your resume
-          aimed at that job; your main resume stays as it is.
-        </p>
-        <textarea
-          value={jdText}
-          disabled={contentLocked || busy}
-          placeholder="Paste the job description here…"
-          rows={5}
-          onChange={(e) => setJdText(e.target.value)}
-        />
-        <button
-          type="button"
+          className="pe-key-ink pe-key-wide"
           disabled={contentLocked || busy || !jdText.trim()}
           onClick={() => void handleJdAnalyze()}
         >
-          Make a version for this job
+          {busy ? 'making it…' : 'make the resume'} <span aria-hidden="true">→</span>
         </button>
-      </details>
-
+      </section>
 
       {lines.length > 0 && (
-        <details className="intel-section">
-          <summary>Why is this line here?</summary>
-          <p className="muted">
-            Pick a line to see the facts about you that it is based on.
-          </p>
+        <details className="pe-module tailor-why">
+          <summary>
+            <span className="pe-step-label">02 why is this line here?</span>
+          </summary>
+          <p className="pe-panel-note">Pick a line to see the facts about you it is based on.</p>
           <ul className="claim-list">
             {lines.map((c) => (
               <li key={c.id}>
                 <p>{c.content}</p>
                 <button type="button" onClick={() => void showProvenance(c.id)}>
-                  Show the facts behind it
+                  show the facts
                 </button>
               </li>
             ))}
@@ -228,28 +108,6 @@ export function IntelligencePanel({
           )}
         </details>
       )}
-
-      <details
-        className="intel-section"
-        onToggle={(e) => {
-          if ((e.target as HTMLDetailsElement).open) void loadVersions()
-        }}
-      >
-        <summary>History</summary>
-        <p className="muted">Every change is saved. You can go back to any earlier point.</p>
-        <ul className="version-list">
-          {versions.map((v) => (
-            <li key={v.version}>
-              <span>{when(v.createdAt)}</span>
-              <span>{v.summary || 'Change saved'}</span>
-              <button type="button" onClick={() => void handleRestore(v.version)}>
-                Go back to this
-              </button>
-            </li>
-          ))}
-          {versions.length === 0 && <li>No changes recorded yet</li>}
-        </ul>
-      </details>
-    </section>
+    </>
   )
 }
