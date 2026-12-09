@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ClockCounterClockwise } from '@phosphor-icons/react'
 import { getVersionHistory, restoreVersion, type VersionEntry } from '../../api/resumeApi'
 
 type Props = {
@@ -63,7 +64,7 @@ export function HistoryPopover({ sessionId, disabled, onPayload, onStatus }: Pro
     <div className="pe-pop-anchor" ref={ref}>
       <button
         type="button"
-        className="pe-key pe-mono"
+        className="pe-key pe-icon"
         aria-label="History"
         title="Every change, go back to any point"
         aria-expanded={open}
@@ -73,11 +74,11 @@ export function HistoryPopover({ sessionId, disabled, onPayload, onStatus }: Pro
           setOpen(!open)
         }}
       >
-        hist
+        <ClockCounterClockwise size={17} weight="bold" />
       </button>
       {open && (
         <div className="pe-pop pe-history" role="dialog" aria-label="History">
-          <span className="pe-pop-label">history · every change</span>
+          <span className="pe-pop-label">History</span>
           {versions === null && <p className="pe-pop-empty">Loading…</p>}
           {versions?.length === 0 && <p className="pe-pop-empty">No changes yet.</p>}
           <ol>
@@ -89,7 +90,7 @@ export function HistoryPopover({ sessionId, disabled, onPayload, onStatus }: Pro
                   <small>{when(v.createdAt)}</small>
                 </span>
                 <button type="button" className="pe-mono" disabled={busy} onClick={() => void restore(v.version)}>
-                  go back
+                  Go back
                 </button>
               </li>
             ))}

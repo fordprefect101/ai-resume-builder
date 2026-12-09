@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion, useSpring, useTransform } from 'motion/react'
 import type { ResumePayload } from '../types/resume'
 import { strength, type Check } from './strength'
 
@@ -20,6 +21,14 @@ function highlight(editIds: string[]) {
   window.setTimeout(() => els.forEach((el) => el.classList.remove('pe-flag')), 6000)
 }
 
+/** The score rolls to its new value instead of jumping. */
+function Digits({ value }: { value: number }) {
+  const spring = useSpring(0, { stiffness: 90, damping: 20 })
+  const text = useTransform(spring, (v) => String(Math.round(v)))
+  useEffect(() => spring.set(value), [spring, value])
+  return <motion.span className="pe-strength-digits">{text}</motion.span>
+}
+
 /** A 10-segment meter; the segment the score is inside lights in the signal colour. */
 function Meter({ score }: { score: number }) {
   const lit = Math.floor(score / 10)
@@ -29,7 +38,7 @@ function Meter({ score }: { score: number }) {
         <span
           key={i}
           className={i < lit ? 'is-on' : i === lit && score % 10 > 0 ? 'is-hot' : undefined}
-          style={{ animationDelay: `${(0.1 + i * 0.06).toFixed(2)}s` }}
+          style={{ transitionDelay: `${(i * 0.03).toFixed(2)}s` }}
         />
       ))}
     </div>
@@ -99,17 +108,24 @@ export function StrengthCard({ payload, pages, onFit, onContact }: Props) {
   return (
     <section className="pe-strength" aria-label={`Resume strength ${score} out of 100`}>
       <span className="pe-step-label pe-strength-label">
-        01 strength<span>no ai · live</span>
+        Strength<span>Live · no AI</span>
       </span>
       <div className="pe-strength-read">
-        <span className="pe-strength-digits">{String(score).padStart(3, '0')}</span>
-        {delta !== null && delta !== 0 && (
-          <span className={`pe-delta ${delta > 0 ? 'is-up' : 'is-down'}`}>
-            {delta > 0 ? '+' : ''}
-            {delta}
-          </span>
-        )}
-        <span className="pe-strength-todo">{todo.length === 0 ? 'all clear' : `${todo.length} to fix`}</span>
+        <Digits value={score} />
+        <AnimatePresence>
+          {delta !== null && delta !== 0 && (
+            <motion.span
+              className={`pe-delta ${delta > 0 ? 'is-up' : 'is-down'}`}
+              initial={{ opacity: 0, y: delta > 0 ? 10 : -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: delta > 0 ? -10 : 10 }}
+            >
+              {delta > 0 ? '+' : ''}
+              {delta}
+            </motion.span>
+          )}
+        </AnimatePresence>
+        <span className="pe-strength-todo">{todo.length === 0 ? 'All clear' : `${todo.length} to fix`}</span>
       </div>
       <Meter score={score} />
       {next.length > 0 ? (

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { ResumeSwitcher } from './ResumeSwitcher'
 import type { AuthUser } from '../../api/authApi'
 import type { BasicsInput, ResumePayload } from '../../types/resume'
@@ -19,7 +19,11 @@ import { IntelligencePanel } from '../intelligence'
 import { AccountMenu } from './AccountMenu'
 import { CommandBar } from './CommandBar'
 import { HistoryPopover } from './HistoryPopover'
-import { useTheme } from '../../editor/useTheme'
+import { ThemeToggle } from '../ThemeToggle'
+import { motion } from 'motion/react'
+import { Toast } from './Toast'
+import { useChangedLines } from '../../editor/useChangedLines'
+import { ArrowClockwise, ArrowCounterClockwise, DownloadSimple } from '@phosphor-icons/react'
 import { VoiceOrb, type VoiceMood } from '../voice'
 
 type Props = {
@@ -100,7 +104,14 @@ export function WorkspaceScreen({
   onStatus,
   authModal,
 }: Props) {
-  const [tab, setTab] = useState<'edit' | 'design' | 'tailor'>('edit')
+  const [tab, setTabState] = useState<'edit' | 'design' | 'tailor'>('edit')
+  const [tabDir, setTabDir] = useState(0)
+  const setTab = (next: 'edit' | 'design' | 'tailor') => {
+    const order = ['edit', 'design', 'tailor']
+    setTabDir(Math.sign(order.indexOf(next) - order.indexOf(tab)))
+    setTabState(next)
+  }
+  useChangedLines(payload)
   const pageRef = useRef<HTMLDivElement>(null)
   const editor = usePageEditing({ payload, sessionId, version, onSaved: onPayloadUpdate })
   const realResume = version !== null && sessionId !== 'demo'
@@ -149,20 +160,17 @@ export function WorkspaceScreen({
           : ''
 
   const tabs = [
-    ['edit', '01 edit'],
-    ['design', '02 design'],
-    ['tailor', '03 tailor'],
+    ['edit', 'Edit'],
+    ['design', 'Design'],
+    ['tailor', 'Tailor'],
   ] as const
-  const tabIndex = tabs.findIndex(([id]) => id === tab)
-  const { theme, toggle: toggleTheme } = useTheme()
 
   return (
     <main className="pe-shell" data-phone-view={phoneView}>
       <header className="pe-topbar">
         <button type="button" className="pe-brand" onClick={onGoHome} title="Home">
-          resume
-          <br />
-          builder
+          <span className="pe-brand-mark" aria-hidden="true" />
+          <span className="pe-brand-name">Resume Builder</span>
         </button>
         <ResumeSwitcher
           sessionId={sessionId}
@@ -172,8 +180,7 @@ export function WorkspaceScreen({
           onStatus={onStatus}
         />
         <div className="pe-mode-module">
-          <nav className="pe-mode" aria-label="Mode" style={{ '--knob': tabIndex } as CSSProperties}>
-            <span className="pe-mode-knob" aria-hidden="true" />
+          <nav className="pe-mode" aria-label="Mode">
             {tabs.map(([id, label]) => (
               <button
                 key={id}
@@ -182,7 +189,14 @@ export function WorkspaceScreen({
                 aria-current={tab === id ? 'page' : undefined}
                 onClick={() => setTab(id)}
               >
-                {label}
+                {tab === id && (
+                  <motion.span
+                    layoutId="pe-mode-pill"
+                    className="pe-mode-pill"
+                    transition={{ type: 'spring', stiffness: 500, damping: 38 }}
+                  />
+                )}
+                <span>{label}</span>
               </button>
             ))}
           </nav>
@@ -194,29 +208,23 @@ export function WorkspaceScreen({
           </span>
           <button
             type="button"
-            className="pe-key pe-mono"
+            className="pe-key pe-icon"
             title="Undo the last change"
             aria-label="Undo"
             disabled={!realResume}
             onClick={() => void undoOrRedo('undo')}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" aria-hidden="true">
-              <path d="M9 14L4 9l5-5" />
-              <path d="M4 9h10a6 6 0 0 1 0 12h-3" />
-            </svg>
+            <ArrowCounterClockwise size={17} weight="bold" />
           </button>
           <button
             type="button"
-            className="pe-key pe-mono"
+            className="pe-key pe-icon"
             title="Redo the last change"
             aria-label="Redo"
             disabled={!realResume}
             onClick={() => void undoOrRedo('redo')}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" aria-hidden="true">
-              <path d="M15 14l5-5-5-5" />
-              <path d="M20 9H10a6 6 0 0 0 0 12h3" />
-            </svg>
+            <ArrowClockwise size={17} weight="bold" />
           </button>
           <HistoryPopover
             sessionId={sessionId}
@@ -224,38 +232,26 @@ export function WorkspaceScreen({
             onPayload={onPayloadUpdate}
             onStatus={onStatus}
           />
-          <button
-            type="button"
-            className="pe-key pe-mono"
-            aria-label={theme === 'dark' ? 'Switch to light' : 'Switch to dark'}
-            title={theme === 'dark' ? 'Switch to light' : 'Switch to dark'}
-            onClick={toggleTheme}
-          >
-            {theme === 'dark' ? 'lt' : 'dk'}
-          </button>
+<ThemeToggle className="pe-key pe-theme" />
           {!user && (
             <button type="button" className="pe-key" onClick={onSaveToAccount}>
-              keep this
+              Save to account
             </button>
           )}
           <button type="button" className="pe-key-ink pe-pdf" onClick={onDownloadPdf}>
-            pdf <span aria-hidden="true">↓</span>
+            <DownloadSimple size={16} weight="bold" /> <span className="pe-pdf-label">Download PDF</span>
           </button>
           {user ? (
             <AccountMenu user={user} canConnectAi={realResume} onLogout={onLogout} onStatus={onStatus} />
           ) : (
-            <button type="button" className="pe-key pe-mono" onClick={onOpenAuth}>
-              log in
+            <button type="button" className="pe-key" onClick={onOpenAuth}>
+              Log in
             </button>
           )}
         </div>
       </header>
 
-      {(save.message || status) && (
-        <div className={`pe-notice${save.state === 'error' ? ' is-error' : ''}`} role="status">
-          {save.message || status}
-        </div>
-      )}
+      <Toast message={save.message || status} error={save.state === 'error'} />
 
       <div className="pe-phone-switch" role="tablist" aria-label="Show">
         <button
@@ -279,7 +275,13 @@ export function WorkspaceScreen({
       </div>
 
       <div className="pe-body">
-        <aside className="pe-left">
+        <motion.aside
+          key={tab}
+          className="pe-left"
+          initial={{ opacity: 0, x: tabDir * 18 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+        >
           {tab === 'edit' && (
             <>
               {contentLocked && realResume && (
@@ -290,9 +292,8 @@ export function WorkspaceScreen({
               )}
               {onOtherResume && canEdit && (
                 <p className="pe-callout">
-                  <b>{payload.resume.name || 'This resume'}</b> shares your entries with your main
-                  resume. Dates and details you fix here change on every resume; rewording a point
-                  here keeps it on this resume only.
+                  <b>{payload.resume.name || 'This resume'}</b> shares facts with your main resume.
+                  Fixed dates update everywhere; rewording stays here.
                 </p>
               )}
               {!contentLocked && canEdit && (
@@ -327,7 +328,7 @@ export function WorkspaceScreen({
               )}
               <details className="pe-more" open={contentLocked}>
                 <summary>
-                  <span className="pe-step-label">{contentLocked ? '01 contact details' : '03 contact, voice and ai rewrite'}</span>
+                  <span className="pe-step-label">{contentLocked ? 'Contact details' : 'Contact, voice and AI rewrite'}</span>
                 </summary>
                 <div className="pe-more-body">
                   <div className="pe-voice">
@@ -405,7 +406,7 @@ export function WorkspaceScreen({
               onStatus={onStatus}
             />
           )}
-        </aside>
+        </motion.aside>
 
         <section className="pe-stage" aria-label="Your resume">
           <div className="paper-stage" ref={pageRef}>

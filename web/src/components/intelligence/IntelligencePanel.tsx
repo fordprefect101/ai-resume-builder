@@ -51,11 +51,11 @@ export function IntelligencePanel({ sessionId, payload, contentLocked, onPayload
   return (
     <>
       <section className="pe-module tailor-job">
-        <span className="pe-step-label">01 job</span>
+        <span className="pe-step-label">Job</span>
         <h2>A resume for one job.</h2>
         <p className="pe-panel-note">Paste the job. You get a new resume aimed at it, and your main one stays as it is.</p>
         <label className="pe-recessed-label">
-          job description
+          Job description
           <textarea
             value={jdText}
             disabled={contentLocked || busy}
@@ -70,14 +70,14 @@ export function IntelligencePanel({ sessionId, payload, contentLocked, onPayload
           disabled={contentLocked || busy || !jdText.trim()}
           onClick={() => void handleJdAnalyze()}
         >
-          {busy ? 'making it…' : 'make the resume'} <span aria-hidden="true">→</span>
+          {busy ? 'Making it…' : 'Make the resume'} <span aria-hidden="true">→</span>
         </button>
       </section>
 
       {lines.length > 0 && (
         <details className="pe-module tailor-why">
           <summary>
-            <span className="pe-step-label">02 why is this line here?</span>
+            <span className="pe-step-label">Why is this line here?</span>
           </summary>
           <p className="pe-panel-note">Pick a line to see the facts about you it is based on.</p>
           <ul className="claim-list">
@@ -85,7 +85,7 @@ export function IntelligencePanel({ sessionId, payload, contentLocked, onPayload
               <li key={c.id}>
                 <p>{c.content}</p>
                 <button type="button" onClick={() => void showProvenance(c.id)}>
-                  show the facts
+                  Show the facts
                 </button>
               </li>
             ))}

@@ -58,7 +58,7 @@ export function ConnectAiPanel({ onStatus }: { onStatus: (msg: string) => void }
   return (
     <div className="connect-ai">
       <div className="connect-ai-step">
-        <span className="pe-step-label">01 name a key</span>
+        <span className="pe-step-label">1. Name a key</span>
         {fresh ? (
           <p className="connect-ai-made">Key made. Copy the command below now: it is shown only once.</p>
         ) : (
@@ -72,7 +72,7 @@ export function ConnectAiPanel({ onStatus }: { onStatus: (msg: string) => void }
       </div>
 
       <div className="connect-ai-step">
-        <span className="pe-step-label">02 run it in your terminal</span>
+        <span className="pe-step-label">2. Run it in your terminal</span>
         <div className="connect-ai-screen">
           <code>
             <span className="connect-ai-dim">$</span> claude mcp add --transport http resume-builder {MCP_URL} --header
@@ -95,7 +95,7 @@ export function ConnectAiPanel({ onStatus }: { onStatus: (msg: string) => void }
       </div>
 
       <div className="connect-ai-step">
-        <span className="pe-step-label">03 your keys</span>
+        <span className="pe-step-label">Your keys</span>
         {keys && keys.length === 0 && <p className="connect-ai-none">No keys yet.</p>}
         {keys && keys.length > 0 && (
           <ul className="connect-ai-keys">

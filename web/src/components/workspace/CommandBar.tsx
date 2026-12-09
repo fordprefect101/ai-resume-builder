@@ -96,7 +96,7 @@ export function CommandBar({ sessionId, disabled, onPayload, onStatus }: Props) 
           value={text}
           disabled={disabled || busy}
           aria-label="Ask for a change in plain words"
-          placeholder={busy ? 'Making the change…' : 'Ask for a change: add Mixpanel to my last job'}
+          placeholder={busy ? 'Making the change…' : 'Ask for a change, like “add Mixpanel to my last job”'}
           onChange={(event) => setText(event.target.value)}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}

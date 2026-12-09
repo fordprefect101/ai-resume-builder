@@ -1,7 +1,19 @@
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import { useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import {
+  motion,
+  useInView,
+  useMotionValue,
+  useMotionValueEvent,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+  type MotionValue,
+} from 'motion/react'
+import { ArrowRight, ArrowUpRight, FilePdf, Certificate, LinkSimple, Microphone, UploadSimple } from '@phosphor-icons/react'
 import type { AuthUser } from '../../api/authApi'
 import { AI_DATA_NOTICE } from '../AiDataNotice'
-import { useTheme } from '../../editor/useTheme'
+import { ThemeToggle } from '../ThemeToggle'
 import '../../styles/landing.css'
 
 type Props = {
@@ -17,73 +29,65 @@ type Props = {
 }
 
 const STEPS = [
-  { n: '1', name: 'import', text: 'A PDF, your voice, or proof: reports, certificates, links.', mark: 'circle' },
-  { n: '2', name: 'shape', text: 'Type on the page. Ask AI to tighten a point. 24 looks.', mark: 'triangle' },
-  { n: '3', name: 'check', text: 'Numbers, tools and claims must match what you told us.', mark: 'square' },
-  { n: '4', name: 'send', text: 'A resume for each job. Fix a date once, fixed everywhere.', mark: 'half' },
+  {
+    n: '01',
+    title: 'Bring what you have',
+    text: 'Upload an old resume, talk it through, or add proof: reports, certificates, links. It all becomes facts about you.',
+  },
+  {
+    n: '02',
+    title: 'Every line is checked',
+    text: 'Weak lines get rewritten from your facts. A number or claim you can’t back up is flagged before anyone reads it.',
+  },
+  {
+    n: '03',
+    title: 'A resume for every job',
+    text: 'Paste a job and get a version aimed at it. Fix a date once and it’s fixed on every resume.',
+  },
 ] as const
 
-const SPECS = [
-  ['formats', '06 · general, us, uk/eu, student, govt, academic'],
-  ['looks', '24 · 12 ats-safe'],
-  ['resumes per account', 'up to 20, one profile'],
-  ['fact check', 'rules, not ai · runs on every point'],
-  ['ai improvements', '40 a day, free'],
-  ['tools for your ai', '09 · mcp over http'],
-  ['history', 'every change, undo and go back'],
-  ['export', 'pdf · a4 or letter'],
-]
+const EASE = [0.2, 0.8, 0.2, 1] as const
+const SPRING = { stiffness: 150, damping: 24, mass: 0.6 }
 
-function Mark({ kind, size = 120 }: { kind: (typeof STEPS)[number]['mark']; size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth=".6" aria-hidden="true">
-      {kind === 'circle' && (
-        <>
-          <circle cx="24" cy="24" r="20" />
-          <circle cx="24" cy="24" r="6" />
-          <path d="M24 4v6M24 38v6M4 24h6M38 24h6" />
-        </>
-      )}
-      {kind === 'triangle' && (
-        <>
-          <path d="M24 5L44 41H4z" />
-          <path d="M24 17L34 35H14z" />
-        </>
-      )}
-      {kind === 'square' && (
-        <>
-          <rect x="5" y="5" width="38" height="38" />
-          <path d="M14 25l7 7 14-16" className="ln-signal-stroke" strokeWidth="1.4" />
-        </>
-      )}
-      {kind === 'half' && (
-        <>
-          <circle cx="24" cy="24" r="20" />
-          <path d="M24 4a20 20 0 0 1 0 40z" fill="currentColor" stroke="none" />
-        </>
-      )}
-    </svg>
-  )
+function Segment({ p, index }: { p: MotionValue<number>; index: number }) {
+  const at = 0.42 + index * 0.028
+  const opacity = useTransform(p, [at - 0.01, at], [0.15, 1])
+  return <motion.span className={index === 9 ? 'is-hot' : undefined} style={{ opacity }} />
 }
 
-/** The score readout in the demo: rolls up to its value once, like a display. */
-function useCountUp(target: number) {
-  const [still] = useState(() => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches))
-  const [value, setValue] = useState(still ? target : 0)
-  useEffect(() => {
-    if (still) return
-    let raf = 0
-    let start: number | null = null
-    const step = (t: number) => {
-      if (start === null) start = t
-      const p = Math.max(0, Math.min(1, (t - start - 300) / 1300))
-      setValue(Math.round(target * (1 - Math.pow(1 - p, 3))))
-      if (p < 1) raf = requestAnimationFrame(step)
-    }
-    raf = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(raf)
-  }, [target, still])
-  return value
+/** The window leans toward the pointer a little; springs back when it leaves. */
+function useTilt() {
+  const rx = useSpring(0, SPRING)
+  const ry = useSpring(0, SPRING)
+  return {
+    rx,
+    ry,
+    onPointerMove(event: React.PointerEvent<HTMLElement>) {
+      if (event.pointerType !== 'mouse') return
+      const box = event.currentTarget.getBoundingClientRect()
+      ry.set(((event.clientX - box.left) / box.width - 0.5) * 5)
+      rx.set(-((event.clientY - box.top) / box.height - 0.5) * 4)
+    },
+    onPointerLeave() {
+      rx.set(0)
+      ry.set(0)
+    },
+  }
+}
+
+function Reveal({ children, className, delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
+  const reduce = useReducedMotion()
+  return (
+    <motion.div
+      className={className}
+      initial={reduce ? false : { opacity: 0, y: 28 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.4 }}
+      transition={{ duration: 0.7, ease: EASE, delay }}
+    >
+      {children}
+    </motion.div>
+  )
 }
 
 export function LandingScreen({
@@ -99,8 +103,58 @@ export function LandingScreen({
 }: Props) {
   const hasSaved = Boolean(user?.resumeSessionId)
   const fileInput = useRef<HTMLInputElement>(null)
-  const { theme, toggle } = useTheme()
-  const score = useCountUp(86)
+  const story = useRef<HTMLElement>(null)
+  const terminal = useRef<HTMLDivElement>(null)
+  const reduce = useReducedMotion()
+  const termLive = useInView(terminal, { once: true, amount: 0.5 })
+  const [scrolled, setScrolled] = useState(false)
+
+  const { scrollY } = useScroll()
+  useMotionValueEvent(scrollY, 'change', (v) => setScrolled(v > 12))
+
+  const { scrollYProgress } = useScroll({ target: story, offset: ['start start', 'end end'] })
+  const smooth = useSpring(scrollYProgress, { stiffness: 220, damping: 34, mass: 0.4 })
+  const finished = useMotionValue(1)
+  const p = reduce ? finished : smooth
+  const [step, setStep] = useState(-1)
+  useMotionValueEvent(p, 'change', (v) => setStep(v < 0.16 ? -1 : v < 0.38 ? 0 : v < 0.7 ? 1 : 2))
+
+  // 01: the facts panel slides in.
+  const factsX = useTransform(p, [0.14, 0.26], [-40, 0])
+  const factsOpacity = useTransform(p, [0.14, 0.24], [0, 1])
+  const factHot = useTransform(p, [0.3, 0.36], [0, 1])
+  // 02: a fact flies onto the page, the weak line is struck and rewritten, a made-up line falls off.
+  const flyX = useTransform(p, [0.38, 0.46], [0, 1])
+  const flyLeft = useTransform(flyX, (v) => `${8 + v * 40}%`)
+  const flyTop = useTransform(flyX, (v) => `${30 + v * 6}%`)
+  const flyOpacity = useTransform(p, [0.37, 0.4, 0.48, 0.52], [0, 1, 1, 0])
+  const strike = useTransform(p, [0.46, 0.5], ['0%', '100%'])
+  const weakOpacity = useTransform(p, [0.5, 0.54], [1, 0])
+  const newOpacity = useTransform(p, [0.54, 0.6], [0, 1])
+  const newX = useTransform(p, [0.54, 0.6], [-8, 0])
+  const flag = useTransform(p, [0.58, 0.61], [0, 1])
+  const fallY = useTransform(p, [0.62, 0.7], [0, 420])
+  const fallRotate = useTransform(p, [0.62, 0.7], [0, 10])
+  const fallOpacity = useTransform(p, [0.66, 0.7], [1, 0])
+  const score = useTransform(p, [0.42, 0.7], [54, 92], { clamp: true })
+  const scoreText = useTransform(score, (v) => String(Math.round(v)))
+  // 03: copies fan out behind the page for other jobs.
+  const fan = useTransform(p, [0.74, 0.9], [0, 1])
+  const leftX = useTransform(fan, (v) => `${-v * 40}%`)
+  const leftRotate = useTransform(fan, (v) => -v * 6)
+  const rightX = useTransform(fan, (v) => `${v * 40}%`)
+  const rightRotate = useTransform(fan, (v) => v * 6)
+  const copyOpacity = useTransform(p, [0.74, 0.78], [0, 1])
+  const paperScale = useTransform(p, [0.74, 0.9], [1, 0.8])
+  const [narrow] = useState(() => window.matchMedia?.('(max-width: 900px)').matches ?? false)
+  const paperX = useTransform(p, [0.14, 0.26, 0.72, 0.78], [0, narrow ? 0 : 70, narrow ? 0 : 70, 0])
+  const fakeGap = useTransform(p, [0.68, 0.72], [0, -24])
+  const factsGone = useTransform(p, [0.72, 0.78], [1, 0])
+  const factsShown = useTransform([factsOpacity, factsGone] as MotionValue<number>[], ([a, b]: number[]) => a * b)
+
+  const tilt = useTilt()
+  const ok = status.toLowerCase().includes('saved') || status.toLowerCase().includes('verified')
+  const upload = () => fileInput.current?.click()
 
   function handleFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -108,278 +162,247 @@ export function LandingScreen({
     if (file) onImportPdf(file)
   }
 
-  const upload = () => fileInput.current?.click()
-  const ok = status.toLowerCase().includes('saved') || status.toLowerCase().includes('verified')
+  const ctas = (
+    <div className="ln-cta">
+      {hasSaved ? (
+        <button type="button" className="ln-btn ln-btn-primary" onClick={onOpenSaved}>
+          Open your resume <ArrowRight size={16} weight="bold" />
+        </button>
+      ) : (
+        <button type="button" className="ln-btn ln-btn-primary" disabled={importing} onClick={upload}>
+          <UploadSimple size={16} weight="bold" />
+          {importing ? 'Reading your resume…' : 'Upload your resume'}
+        </button>
+      )}
+      <button type="button" className="ln-btn" onClick={onVoiceStart}>
+        <Microphone size={16} weight="bold" />
+        {hasSaved ? 'Keep building by voice' : 'Talk it through'}
+      </button>
+    </div>
+  )
 
   return (
     <main className="ln">
-      <header className="ln-head">
-        <a className="ln-mod ln-word" href="#top">
-          resume
-          <br />
-          builder
-          <small>v2 · made in india</small>
+      <header className={scrolled ? 'ln-head is-scrolled' : 'ln-head'}>
+        <a className="ln-logo" href="#top">
+          <span className="ln-logo-mark" aria-hidden="true" />
+          Resume Builder
         </a>
-        <nav className="ln-nav" aria-label="What it does">
-          <a className="ln-mod" href="#steps">
-            <svg width="46" height="46" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true">
-              <circle cx="24" cy="24" r="19" />
-              <circle cx="24" cy="24" r="4" />
-            </svg>
-            <span>
-              profile
-              <small>import · voice · proof</small>
-            </span>
-          </a>
-          <a className="ln-mod" href="#steps">
-            <svg width="46" height="46" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true">
-              <path d="M24 6L43 40H5z" />
-            </svg>
-            <span>
-              resumes
-              <small>tailor · 24 looks · pdf</small>
-            </span>
-          </a>
-          <a className="ln-mod" href="#ai">
-            <svg width="46" height="46" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true">
-              <rect x="6" y="6" width="36" height="36" />
-              <path d="M14 18l6 6-6 6M24 30h10" />
-            </svg>
-            <span>
-              for your ai
-              <small>claude · cursor · mcp</small>
-            </span>
-          </a>
+        <nav className="ln-nav" aria-label="Sections">
+          <a href="#how">How it works</a>
+          <a href="#ai">Use with Claude</a>
         </nav>
-        <div className="ln-mod ln-account">
-          <div className="ln-account-row">
-            <button
-              type="button"
-              className="ln-key ln-mono"
-              aria-label={theme === 'dark' ? 'Switch to light' : 'Switch to dark'}
-              onClick={toggle}
-            >
-              {theme === 'dark' ? 'lt' : 'dk'}
-            </button>
-            {user ? (
-              <button type="button" className="ln-key ln-mono" onClick={onLogout} title={user.email}>
-                log out
-              </button>
-            ) : (
-              <button type="button" className="ln-key ln-mono" onClick={onOpenAuth}>
-                log in
-              </button>
-            )}
-          </div>
+        <div className="ln-head-right">
+          <ThemeToggle className="ln-icon-btn" />
           {user ? (
-            <span className="ln-mono ln-who" title={user.email}>
-              {user.email}
-            </span>
+            <button type="button" className="ln-link" onClick={onLogout} title={user.email}>
+              Log out
+            </button>
           ) : (
-            <button type="button" className="ln-key ln-ink ln-mono ln-start" onClick={upload} disabled={importing}>
-              start <span aria-hidden="true">→</span>
+            <button type="button" className="ln-link" onClick={onOpenAuth}>
+              Log in
             </button>
           )}
+          <button
+            type="button"
+            className="ln-btn ln-btn-primary ln-btn-sm"
+            disabled={importing}
+            onClick={hasSaved ? onOpenSaved : upload}
+          >
+            {hasSaved ? 'Open' : 'Get started'}
+          </button>
         </div>
       </header>
 
-      <section id="top" className="ln-hero">
-        <div className="ln-mod ln-pitch">
-          <span className="ln-num">00</span>
-          <div className="ln-pitch-top">
-            <span className="ln-mono ln-label">[ resume builder · for every job you apply to ]</span>
-            <h1>
-              Your work,
-              <br />
-              written
-              <br />
-              precisely.
-            </h1>
-            <p>
-              Upload your resume or talk it through. Every point is tightened, tailored to the job, and checked
-              against what you actually did.
-            </p>
-          </div>
-          <div className="ln-pitch-actions">
-            <div className="ln-cta">
-              {hasSaved ? (
-                <>
-                  <button type="button" className="ln-key ln-ink ln-big" onClick={onOpenSaved}>
-                    open your resume <span className="ln-mono">→</span>
-                  </button>
-                  <button type="button" className="ln-key ln-big" onClick={onVoiceStart}>
-                    <span className="ln-dot" aria-hidden="true" />
-                    keep building by voice
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button type="button" className="ln-key ln-ink ln-big" disabled={importing} onClick={upload}>
-                    {importing ? 'reading your resume…' : 'upload your resume'} <span className="ln-mono">↑</span>
-                  </button>
-                  <button type="button" className="ln-key ln-big" onClick={onVoiceStart}>
-                    <span className="ln-dot" aria-hidden="true" />
-                    talk it through
-                  </button>
-                  <input
-                    ref={fileInput}
-                    type="file"
-                    accept="application/pdf,.pdf"
-                    aria-label="Upload your resume as a PDF"
-                    hidden
-                    onChange={handleFile}
-                  />
-                </>
-              )}
-            </div>
-            <div className="ln-mono ln-facts">
-              <span>■ free to start</span>
-              <span>■ nothing invented</span>
-              <span>■ undo anything</span>
-            </div>
+      <input ref={fileInput} type="file" accept="application/pdf,.pdf" aria-label="Upload your resume as a PDF" hidden onChange={handleFile} />
+
+      <section id="top" ref={story} className={reduce ? 'ln-story is-still' : 'ln-story'}>
+        <div className="ln-flow">
+          <div className="ln-hero">
+            <motion.span
+              className="ln-eyebrow"
+              initial={reduce ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, ease: EASE }}
+            >
+              <span className="ln-pulse" aria-hidden="true" /> Now works with Claude and Cursor
+            </motion.span>
+            <motion.h1
+              initial={reduce ? false : { opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, ease: EASE, delay: 0.05 }}
+            >
+              Your work, written precisely.
+            </motion.h1>
+            <motion.p
+              className="ln-lede"
+              initial={reduce ? false : { opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, ease: EASE, delay: 0.12 }}
+            >
+              A resume builder that only writes what you can prove. Tailor it to any job in a minute.
+            </motion.p>
+            <motion.div
+              initial={reduce ? false : { opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, ease: EASE, delay: 0.2 }}
+            >
+              {ctas}
+            </motion.div>
             {status && <p className={ok ? 'ln-status is-ok' : 'ln-status'}>{status}</p>}
-            <p className="ln-fine">
-              {user ? '' : 'Guest work stays in this visit. Save it to an account to keep it. '}
-              {AI_DATA_NOTICE}
-            </p>
+            <span className="ln-scroll-hint" aria-hidden="true">
+              Scroll to see how it works
+            </span>
+          </div>
+
+          <div id="how" className="ln-steps">
+            {STEPS.map((s, i) => (
+              <div key={s.n} className={step === i || reduce ? 'ln-step is-on' : 'ln-step'}>
+                <span className="ln-step-n">{s.n}</span>
+                <h2>{s.title}</h2>
+                <p>{s.text}</p>
+              </div>
+            ))}
           </div>
         </div>
 
-        <div className="ln-mod ln-demo" aria-label="Example: a resume being improved and checked">
-          <span className="ln-mono ln-demo-tag">01 · live document</span>
-          <span className="ln-mono ln-demo-tag ln-demo-tag-right">
-            <span className="ln-led" aria-hidden="true" />
-            checking
-          </span>
-          <article className="ln-paper">
-            <div className="ln-paper-name">Ananya Kulkarni</div>
-            <div className="ln-mono ln-paper-meta">ananya.k@example.com · bengaluru · linkedin</div>
-            <hr />
-            <div className="ln-mono ln-paper-sec">01 EXPERIENCE</div>
-            <div className="ln-paper-row">
-              <b>Product Marketing Manager</b>
-              <span className="ln-mono">2022 — now</span>
+        <div className="ln-window-wrap" onPointerMove={tilt.onPointerMove} onPointerLeave={tilt.onPointerLeave}>
+          <motion.div
+            className="ln-window"
+            style={{ rotateX: tilt.rx, rotateY: tilt.ry, transformPerspective: 1400 }}
+            initial={reduce ? false : { opacity: 0, y: 40, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.9, ease: EASE, delay: 0.15 }}
+          >
+            <div className="ln-window-bar">
+              <span className="ln-window-doc">{step === 2 ? 'Acme · Product Marketing' : 'Main resume'}</span>
+              <span className="ln-window-tabs" aria-hidden="true">
+                <span className={step < 2 ? 'is-on' : undefined}>Edit</span>
+                <span>Design</span>
+                <span className={step === 2 ? 'is-on' : undefined}>Tailor</span>
+              </span>
+              <span className="ln-window-score">
+                <motion.b>{scoreText}</motion.b>
+                <small>/100</small>
+              </span>
             </div>
-            <div className="ln-paper-org">Lumen Health</div>
-            <ul>
-              <li>
-                <span className="ln-strike">Responsible for handling onboarding emails for new users.</span>
-                <span className="ln-new">
-                  Rewrote onboarding emails and in-app tips, lifting week-one activation from{' '}
-                  <b className="ln-mark">31% to 44%</b>.
+            <div className="ln-window-body">
+              <motion.aside className="ln-facts" style={{ x: factsX, opacity: factsShown }}>
+                <span className="ln-facts-label">Your facts</span>
+                <motion.span className="ln-fact-row" style={{ ['--hot' as string]: factHot }}>
+                  <FilePdf size={15} /> q3-report.pdf
+                </motion.span>
+                <span className="ln-fact-row">
+                  <Certificate size={15} /> Google Ads cert
                 </span>
-              </li>
-              <li>Led the launch of a teleconsultation plan that reached 48,000 paying members in its first year.</li>
-              <li>Ran 22 pricing and messaging tests with the growth team and kept a shared log of results.</li>
-            </ul>
-            <div className="ln-paper-row">
-              <b>Senior Marketing Associate</b>
-              <span className="ln-mono">2019 — 2022</span>
+                <span className="ln-fact-row">
+                  <LinkSimple size={15} /> lumen.health/case
+                </span>
+              </motion.aside>
+
+              <div className="ln-desk">
+                <motion.div className="ln-sheet ln-sheet-copy" style={{ x: leftX, rotate: leftRotate, opacity: copyOpacity, scale: 0.8 }}>
+                  <span>Acme · PM</span>
+                </motion.div>
+                <motion.div className="ln-sheet ln-sheet-copy" style={{ x: rightX, rotate: rightRotate, opacity: copyOpacity, scale: 0.8 }}>
+                  <span>Zeta · Growth</span>
+                </motion.div>
+                <motion.article className="ln-sheet ln-paper" style={{ scale: paperScale, x: paperX }}>
+                  <div className="ln-paper-name">Ananya Kulkarni</div>
+                  <div className="ln-paper-meta">Bengaluru · linkedin.com/in/ananya</div>
+                  <hr />
+                  <div className="ln-paper-sec">EXPERIENCE</div>
+                  <div className="ln-paper-row">
+                    <b>Product Marketing Manager</b>
+                    <span>2022 — now</span>
+                  </div>
+                  <div className="ln-paper-org">Lumen Health</div>
+                  <ul>
+                    <li className="ln-swap">
+                      <motion.span className="ln-weak" style={{ opacity: weakOpacity }}>
+                        Responsible for handling onboarding emails.
+                        <motion.i style={{ width: strike }} />
+                      </motion.span>
+                      <motion.span className="ln-new" style={{ opacity: newOpacity, x: newX }}>
+                        Rewrote onboarding emails, lifting week-one activation from <b className="ln-mark">31% to 44%</b>.
+                      </motion.span>
+                    </li>
+                    <li>Led a teleconsultation plan that reached 48,000 paying members in a year.</li>
+                    <motion.li className="ln-fake" style={{ y: fallY, rotate: fallRotate, opacity: fallOpacity, marginBottom: fakeGap }}>
+                      <motion.span className="ln-fake-ring" style={{ opacity: flag }} />
+                      Grew revenue 300% in six months.
+                      <motion.em style={{ opacity: flag }}>No fact backs this up</motion.em>
+                    </motion.li>
+                    <li>Ran 22 pricing tests with the growth team.</li>
+                  </ul>
+                  <div className="ln-paper-bar" style={{ width: '88%' }} />
+                  <div className="ln-paper-bar" style={{ width: '70%' }} />
+                  <div className="ln-meter" aria-hidden="true">
+                    {Array.from({ length: 10 }, (_, i) => (
+                      <Segment key={i} p={p} index={i} />
+                    ))}
+                  </div>
+                </motion.article>
+                <motion.div className="ln-fly" style={{ left: flyLeft, top: flyTop, opacity: flyOpacity }}>
+                  31% → 44%
+                </motion.div>
+              </div>
             </div>
-            <div className="ln-paper-org">Kite Commerce</div>
-            <div className="ln-paper-bar" style={{ width: '90%' }} />
-            <div className="ln-paper-bar" style={{ width: '74%' }} />
-          </article>
-          <div className="ln-mod ln-meter-card">
-            <div className="ln-meter-head">
-              <span className="ln-mono">02 strength</span>
-              <span className="ln-mono ln-digits">{String(score).padStart(3, '0')}</span>
-            </div>
-            <div className="ln-meter" aria-hidden="true">
-              {Array.from({ length: 10 }, (_, i) => (
-                <span key={i} className={i < 8 ? 'is-on' : i === 8 ? 'is-hot' : undefined} style={{ animationDelay: `${(0.3 + i * 0.13).toFixed(2)}s` }} />
-              ))}
-            </div>
-            <span className="ln-mono ln-meter-note">2 to fix · runs to 1 page</span>
-          </div>
-          <div className="ln-mod ln-check-chip ln-new">
-            <svg width="22" height="22" viewBox="0 0 48 48" fill="none" strokeWidth="3" aria-hidden="true" className="ln-signal-stroke">
-              <rect x="6" y="6" width="36" height="36" />
-              <path d="M15 25l6 6 12-14" />
-            </svg>
-            <span className="ln-mono">
-              31% → 44%
-              <br />
-              <span>matches your facts</span>
-            </span>
-          </div>
+          </motion.div>
         </div>
       </section>
 
-      <section id="steps" className="ln-steps">
-        {STEPS.map((step, i) => (
-          <div key={step.n} className="ln-mod ln-tile" style={{ animationDelay: `${(0.1 + i * 0.08).toFixed(2)}s` }}>
-            <span className="ln-num ln-num-big">{step.n}</span>
-            <span className="ln-tile-mark">
-              <Mark kind={step.mark} />
-            </span>
-            <span className="ln-tile-text">
-              <b>{step.name}</b>
-              <span>{step.text}</span>
-            </span>
-          </div>
-        ))}
-      </section>
-
-      <section id="ai" className="ln-two">
-        <div className="ln-mod ln-ai">
-          <span className="ln-num">05</span>
-          <span className="ln-mono ln-label">[ for your ai ]</span>
-          <h2>
-            Tell Claude.
-            <br />
-            It edits the real thing.
-          </h2>
-          <p>
-            One command connects Claude Code or Cursor. It reads your profile, makes a resume for the job, and runs the
-            same fact check before it says it is done. Every change lands here and can be undone.
+      <section id="ai" className="ln-ai">
+        <Reveal className="ln-ai-copy">
+          <span className="ln-eyebrow">For your AI</span>
+          <h2>Tell Claude. It edits the real thing.</h2>
+          <p className="ln-lede">
+            Connect Claude Code or Cursor with one command. It makes the resume, then runs the same fact check before it
+            says it’s done. Every change shows up here and can be undone.
           </p>
-        </div>
-        <div className="ln-screen-frame">
-          <div className="ln-screen ln-mono">
-            <span className="ln-dim">$ claude mcp add --transport http resume-builder …/api/mcp</span>
-            <span className="ln-dim">connected · 9 tools</span>
+        </Reveal>
+        <Reveal delay={0.1}>
+          <div ref={terminal} className={termLive || reduce ? 'ln-screen is-live' : 'ln-screen'}>
+            <span className="ln-dim">$ claude mcp add resume-builder</span>
             <span className="ln-gap">
               <span className="ln-signal">›</span>{' '}
-              <span className="ln-type" style={{ ['--n' as string]: 46 }}>
-                make a resume for the acme pm job, tighten it
+              <span className="ln-type" style={{ ['--n' as string]: 34 }}>
+                make a resume for the acme pm job
               </span>
             </span>
-            <span className="ln-later" style={{ animationDelay: '1.4s' }}>
-              {'  '}create_resume acme · product marketing lead
+            <span className="ln-later" style={{ animationDelay: '1.5s' }}>
+              {'  '}create_resume · acme
             </span>
-            <span className="ln-later" style={{ animationDelay: '1.8s' }}>
-              {'  '}edit_resume 3 points reworded, main untouched
+            <span className="ln-later" style={{ animationDelay: '1.9s' }}>
+              {'  '}edit_resume · 3 lines reworded
             </span>
-            <span className="ln-later" style={{ animationDelay: '2.2s' }}>
-              {'  '}check_resume <span className="ln-signal">■</span> 0 problems · nothing invented
+            <span className="ln-later" style={{ animationDelay: '2.3s' }}>
+              {'  '}check_resume <span className="ln-signal">■</span> nothing invented
             </span>
             <span className="ln-end">
               <span className="ln-signal">›</span> <span className="ln-cur">█</span>
             </span>
           </div>
-        </div>
+        </Reveal>
       </section>
 
-      <section className="ln-mod ln-spec">
-        <span className="ln-num">06</span>
-        <span className="ln-mono ln-label">[ spec sheet ]</span>
-        <dl className="ln-mono">
-          {SPECS.map(([k, v]) => (
-            <div key={k}>
-              <dt>{k}</dt>
-              <dd>{v}</dd>
-            </div>
-          ))}
-        </dl>
+      <section className="ln-start">
+        <Reveal className="ln-start-inner">
+          <h2>Start with what you have.</h2>
+          <p className="ln-lede">Free to start. Nothing invented. Undo anything.</p>
+          {ctas}
+          <p className="ln-fine">
+            {user ? '' : 'Guest work stays in this visit until you save it to an account. '}
+            {AI_DATA_NOTICE}
+          </p>
+        </Reveal>
       </section>
 
-      <footer className="ln-foot ln-mono">
-        <span>resume builder · made by parth rana</span>
-        <span>
-          <a href="#ai">for your ai</a>
-          <a href="#steps">how it works</a>
-        </span>
+      <footer className="ln-foot">
+        <span>© Resume Builder · made by Parth Rana</span>
+        <a href="#top">
+          Back to top <ArrowUpRight size={13} />
+        </a>
       </footer>
       {authModal}
     </main>

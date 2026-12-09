@@ -54,7 +54,7 @@ export function AccountMenu({ user, canConnectAi, onLogout, onStatus }: Props) {
       {open && (
         <div className="pe-pop pe-account" role="menu">
           <span className="pe-account-who">
-            signed in
+            Signed in as
             <b>{user.email}</b>
           </span>
           {canConnectAi && (
@@ -70,12 +70,12 @@ export function AccountMenu({ user, canConnectAi, onLogout, onStatus }: Props) {
                 <rect x="6" y="6" width="36" height="36" />
                 <path d="M14 18l6 6-6 6M24 30h10" />
               </svg>
-              use with your ai
-              <span className="pe-account-new">new</span>
+              Use with your AI
+              <span className="pe-account-new">New</span>
             </button>
           )}
           <button type="button" role="menuitem" className="pe-account-out" onClick={onLogout}>
-            log out
+            Log out
           </button>
         </div>
       )}
@@ -85,7 +85,7 @@ export function AccountMenu({ user, canConnectAi, onLogout, onStatus }: Props) {
           <section className="pe-sheet" role="dialog" aria-label="Use with your AI">
             <header>
               <div>
-                <span className="pe-step-label">[ use with your ai ]</span>
+                <span className="pe-step-label">Use with your AI</span>
                 <h2>Connect Claude Code or Cursor.</h2>
                 <p>
                   Your AI can read, edit and tailor your resumes and check its own work. Every change shows up
