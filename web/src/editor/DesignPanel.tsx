@@ -1,4 +1,3 @@
-import { useState, type RefObject } from 'react'
 import type { ResumePayload } from '../types/resume'
 import { TEMPLATES, templateById } from '../templates/templates'
 import { lookOf, type Knobs } from '../templates/looks'
@@ -7,20 +6,20 @@ import {
   contrastOnWhite,
   DEFAULT_MARGIN,
   FONTS,
-  measurePages,
   pageKnobs,
-  paperStyle,
   RANGES,
   type Design,
 } from './design'
 import { LookGallery } from './LookGallery'
+import { SPACING_KEYS } from './autoFit'
 
 type Props = {
   payload: ResumePayload
   design: Design
   pages: number
+  /** Auto spacing is on (the page's spacing values are worked out, not the person's). */
+  autoSpacing: boolean
   disabled: boolean
-  pageRef: RefObject<HTMLElement | null>
   /** While a slider moves: show it on the page, save nothing yet. */
   onPreview: (design: Design | null) => void
   /** Save. `replace` drops every setting not given (Reset). */
@@ -47,26 +46,11 @@ function shown(key: NumKey, value: number): string {
   return value.toFixed(2)
 }
 
-/** Put a design on the paper element directly (used while fitting, before saving). */
-function applyToPaper(paper: HTMLElement, payload: ResumePayload, design: Design) {
-  const { style, data } = paperStyle(design, pageKnobs(payload, design))
-  for (const prop of ['font-size', 'line-height', '--rs-font', '--rs-gap', '--rs-accent', '--rs-link']) {
-    paper.style.removeProperty(prop)
-  }
-  paper.removeAttribute('data-accent')
-  for (const [key, value] of Object.entries(style)) {
-    if (key.startsWith('--')) paper.style.setProperty(key, String(value))
-    else paper.style.setProperty(key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`), String(value))
-  }
-  for (const [key, value] of Object.entries(data)) paper.setAttribute(key, value)
-}
-
 /**
  * Design tab. The first things people change are up top (template, font, size,
  * spacing, colour, one page); the rest is folded under "More settings".
  */
-export function DesignPanel({ payload, design, pages, disabled, pageRef, onPreview, onSave, onTemplateChange }: Props) {
-  const [fitMessage, setFitMessage] = useState<{ ok: boolean; text: string } | null>(null)
+export function DesignPanel({ payload, design, pages, autoSpacing, disabled, onPreview, onSave, onTemplateChange }: Props) {
   const template = templateById(payload.templateId)
   const auto = payload.templateChoice === 'auto'
   const look = lookOf(payload, design.look ?? null)
@@ -75,7 +59,6 @@ export function DesignPanel({ payload, design, pages, disabled, pageRef, onPrevi
 
   /** Picking a look starts it fresh: the person's own changes go, the paper size stays. */
   function pickLook(id: string) {
-    setFitMessage(null)
     const keep: Design = design.paper ? { paper: design.paper } : {}
     void onSave(id === template.look ? keep : { ...keep, look: id }, true)
   }
@@ -95,46 +78,27 @@ export function DesignPanel({ payload, design, pages, disabled, pageRef, onPrevi
           disabled={disabled}
           aria-valuetext={shown(key, value)}
           onChange={(event) => onPreview({ ...design, [key]: Number(event.target.value) })}
-          onPointerUp={(event) => void onSave({ [key]: Number((event.target as HTMLInputElement).value) })}
-          onKeyUp={(event) => void onSave({ [key]: Number((event.target as HTMLInputElement).value) })}
+          onPointerUp={(event) => saveByHand(key, Number((event.target as HTMLInputElement).value))}
+          onKeyUp={(event) => saveByHand(key, Number((event.target as HTMLInputElement).value))}
         />
         <span className="pe-range-value">{shown(key, value)}</span>
       </label>
     )
   }
 
-  async function fitToOnePage() {
-    const paper = pageRef.current?.querySelector<HTMLElement>('.resume-paper')
-    if (!paper) return
-    const d: Design = { ...design }
-    const steps: Array<[NumKey, number, number]> = [
-      ['sectionGap', 4, -1],
-      ['margin', 32, -2],
-      ['lineHeight', 1.15, -0.05],
-      ['fontSize', 9, -0.5],
-    ]
-    let count = measurePages(paper, d).count
-    for (const [key, min, step] of steps) {
-      let value = d[key] ?? DEFAULT_SHOWN[key]
-      while (count > 1 && value + step >= min - 1e-9) {
-        value = Math.round((value + step) * 100) / 100
-        d[key] = value
-        applyToPaper(paper, payload, d)
-        count = measurePages(paper, d).count
-      }
-      if (count === 1) break
-    }
-    if (count === 1) {
-      await onSave(d)
-      setFitMessage({ ok: true, text: `Fits on one page at ${d.fontSize ?? DEFAULT_SHOWN.fontSize} pt, still easy to read.` })
-      return
-    }
-    // Squeezing to the smallest size still isn't enough: change nothing.
-    applyToPaper(paper, payload, design)
-    setFitMessage({
-      ok: false,
-      text: `Even at the smallest readable size (9 pt) this needs ${count} pages, so nothing was changed. Hide an older entry or a few bullets (Edit tab), then try again.`,
-    })
+
+  /** Moving a spacing slider by hand turns auto spacing off and keeps what the page shows now. */
+  function saveByHand(key: NumKey, value: number) {
+    const now: Design = {}
+    for (const k of SPACING_KEYS) now[k] = design[k] ?? DEFAULT_SHOWN[k]
+    void onSave({ ...now, [key]: value, autoFit: false })
+  }
+
+  /** Back to auto: the person's own spacing goes, the page fits itself again. */
+  function turnAutoOn() {
+    const keep: Design = { ...design, autoFit: true }
+    for (const k of SPACING_KEYS) delete keep[k]
+    void onSave(keep, true)
   }
 
   const accent = design.accent
@@ -265,15 +229,25 @@ export function DesignPanel({ payload, design, pages, disabled, pageRef, onPrevi
 
       <section className="pe-design-group">
         <h2 className="pe-panel-heading">Length</h2>
+        <label className="pe-switch">
+          <input
+            type="checkbox"
+            checked={autoSpacing}
+            disabled={disabled}
+            onChange={(event) => (event.target.checked ? turnAutoOn() : void onSave({ autoFit: false }))}
+          />
+          <span>
+            <b>Auto spacing</b>
+            <small>Tightens when there is more to say, opens up when there is less. Text stays 9 pt or bigger.</small>
+          </span>
+        </label>
         <p className="pe-panel-note">
-          {pages === 1 ? 'Fits on one page.' : `Runs to ${pages} pages. Dashed lines on the page show where each new page starts.`}
+          {pages === 1
+            ? 'Fits on one page.'
+            : autoSpacing
+              ? `Needs ${pages} pages even at the smallest readable size. Hide an older entry or a few bullets (Edit tab) to get to one.`
+              : `Runs to ${pages} pages. Dashed lines on the page show where each new page starts. Turn on auto spacing to fit it.`}
         </p>
-        {pages > 1 && (
-          <button type="button" disabled={disabled} onClick={() => void fitToOnePage()}>
-            Fit to one page
-          </button>
-        )}
-        {fitMessage && <p className={fitMessage.ok ? 'pe-note-ok' : 'pe-note-warn'}>{fitMessage.text}</p>}
       </section>
 
       <details className="pe-more">
@@ -320,7 +294,6 @@ export function DesignPanel({ payload, design, pages, disabled, pageRef, onPrevi
             className="pe-quiet"
             disabled={disabled}
             onClick={() => {
-              setFitMessage(null)
               void onSave({ ...(design.look ? { look: design.look } : {}), ...(design.paper ? { paper: design.paper } : {}) }, true)
             }}
           >

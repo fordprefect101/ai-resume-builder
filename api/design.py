@@ -50,4 +50,7 @@ def normalize_design(raw) -> dict:
             clean[key] = raw[key]
     if isinstance(raw.get("accent"), str) and _HEX.match(raw["accent"]):
         clean["accent"] = raw["accent"].lower()
+    # Auto spacing on/off. The website works the spacing out live and never saves it.
+    if isinstance(raw.get("autoFit"), bool):
+        clean["autoFit"] = raw["autoFit"]
     return clean

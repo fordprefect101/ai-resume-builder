@@ -15,6 +15,8 @@ export type Design = Partial<Omit<Knobs, 'accent'>> & {
   headerAlign?: 'center' | 'left'
   margin?: number
   paper?: 'a4' | 'letter'
+  /** Auto spacing (editor/autoFit.ts). Missing: on, unless spacing was set by hand. */
+  autoFit?: boolean
 }
 
 export const RANGES = {
