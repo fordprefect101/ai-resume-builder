@@ -11,6 +11,7 @@ import { usePageEditing } from '../../editor/usePageEditing'
 import '../../editor/editor.css'
 import { templateById } from '../../templates/templates'
 import { DesignPanel } from '../../editor/DesignPanel'
+import { autoFitOn, useAutoFit } from '../../editor/autoFit'
 import { designOf, type Design } from '../../editor/design'
 import { PageBreaks } from '../../editor/PageBreaks'
 import { StrengthCard } from '../../editor/StrengthCard'
@@ -18,6 +19,7 @@ import { PersonalDetailsForm } from '../resume/PersonalDetailsForm'
 import { IntelligencePanel } from '../intelligence'
 import { AccountMenu } from './AccountMenu'
 import { CommandBar } from './CommandBar'
+import { TypeIntake } from './TypeIntake'
 import { HistoryPopover } from './HistoryPopover'
 import { ThemeToggle } from '../ThemeToggle'
 import { motion } from 'motion/react'
@@ -39,6 +41,8 @@ type Props = {
   voiceActive: boolean
   voiceMood: VoiceMood
   voiceCaption: string
+  intakeWay: 'talk' | 'type'
+  onIntakeWayChange: (way: 'talk' | 'type') => void
   transcriptLog: string[]
   onConfirmBasics: (basics: BasicsInput) => void
   onBasicsDirtyChange: (dirty: boolean) => void
@@ -79,6 +83,8 @@ export function WorkspaceScreen({
   voiceActive,
   voiceMood,
   voiceCaption,
+  intakeWay,
+  onIntakeWayChange,
   transcriptLog,
   onConfirmBasics,
   onBasicsDirtyChange,
@@ -118,14 +124,27 @@ export function WorkspaceScreen({
   const canEdit = realResume && !contentLocked
   const onOtherResume = (payload.activeResumeId ?? 'main') !== (payload.mainResumeId ?? 'main')
   const save = editor.save
+  const intakeOpen = payload.intake?.status === 'in_progress'
   const [designDraft, setDesignDraft] = useState<Design | null>(null)
   /** Phones show one thing at a time: the page, or the tools for the current tab. */
   const [phoneView, setPhoneView] = useState<'page' | 'tools'>('page')
   const [pages, setPages] = useState(1)
   const onCount = useCallback((n: number) => setPages(n), [])
-  const shownPayload: ResumePayload = designDraft
+  const basePayload: ResumePayload = designDraft
     ? { ...payload, resume: { ...payload.resume, design: designDraft as Record<string, unknown> } }
     : payload
+  const baseDesign = designOf(basePayload)
+  const autoSpacing = !designDraft && autoFitOn(baseDesign)
+  // Auto spacing: worked out live from how much is on the page, laid over the saved design.
+  const fit = useAutoFit({
+    payload: basePayload,
+    design: baseDesign,
+    pageRef,
+    enabled: autoSpacing,
+  })
+  const shownPayload: ResumePayload = fit
+    ? { ...basePayload, resume: { ...basePayload.resume, design: { ...baseDesign, ...fit } as Record<string, unknown> } }
+    : basePayload
   const design = designOf(shownPayload)
 
   async function saveDesign(next: Design, replace = false) {
@@ -326,23 +345,48 @@ export function WorkspaceScreen({
                   }
                 />
               )}
-              <details className="pe-more" open={contentLocked}>
+              <details className="pe-more" open={contentLocked || intakeOpen}>
                 <summary>
-                  <span className="pe-step-label">{contentLocked ? 'Contact details' : 'Contact, voice and AI rewrite'}</span>
+                  <span className="pe-step-label">{contentLocked ? 'Contact details' : intakeOpen ? 'Your interview' : 'Contact, voice and AI rewrite'}</span>
                 </summary>
                 <div className="pe-more-body">
-                  <div className="pe-voice">
-                    <VoiceOrb mood={voiceMood} caption={voiceCaption} size="sm" />
-                    {voiceActive ? (
-                      <button type="button" onClick={onStopVoice}>
-                        Stop voice
-                      </button>
-                    ) : (
-                      <button type="button" disabled={contentLocked} onClick={onStartVoice}>
-                        Talk it through
-                      </button>
-                    )}
-                  </div>
+                  {intakeOpen && (
+                    <div className="pe-way" role="tablist" aria-label="How to answer">
+                      {(['talk', 'type'] as const).map((way) => (
+                        <button
+                          key={way}
+                          type="button"
+                          role="tab"
+                          aria-selected={intakeWay === way}
+                          onClick={() => onIntakeWayChange(way)}
+                        >
+                          {intakeWay === way && <motion.span layoutId="pe-way-pill" className="pe-way-pill" />}
+                          <span>{way === 'talk' ? 'Talk' : 'Type'}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {intakeOpen && intakeWay === 'type' ? (
+                    <TypeIntake
+                      sessionId={sessionId}
+                      disabled={contentLocked || !realResume}
+                      onPayload={onPayloadUpdate}
+                      onStatus={onStatus}
+                    />
+                  ) : (
+                    <div className="pe-voice">
+                      <VoiceOrb mood={voiceMood} caption={voiceCaption} size="sm" />
+                      {voiceActive ? (
+                        <button type="button" onClick={onStopVoice}>
+                          Stop voice
+                        </button>
+                      ) : (
+                        <button type="button" disabled={contentLocked} onClick={onStartVoice}>
+                          Talk it through
+                        </button>
+                      )}
+                    </div>
+                  )}
                   <label className="pe-field-row">
                     <span>Your field</span>
                     <select
@@ -374,7 +418,10 @@ export function WorkspaceScreen({
                     onMoveSection={onMoveSection}
                     onMoveItem={onMoveItem}
                     onToggleItem={onToggleItem}
-                    onStartVoice={onStartVoice}
+                    onStartVoice={() => {
+                      onIntakeWayChange('talk')
+                      onStartVoice()
+                    }}
                     rewrite={rewrite}
                     compact
                   />
@@ -389,8 +436,8 @@ export function WorkspaceScreen({
               payload={payload}
               design={design}
               pages={pages}
+              autoSpacing={autoSpacing}
               disabled={!canEdit}
-              pageRef={pageRef}
               onPreview={setDesignDraft}
               onSave={saveDesign}
               onTemplateChange={onTemplateChange}
@@ -417,7 +464,7 @@ export function WorkspaceScreen({
             <PageBreaks
               stageRef={pageRef}
               design={design}
-              version={`${version}-${JSON.stringify(designDraft)}`}
+              version={`${version}-${JSON.stringify(designDraft)}-${JSON.stringify(fit)}`}
               onCount={onCount}
             />
           </div>

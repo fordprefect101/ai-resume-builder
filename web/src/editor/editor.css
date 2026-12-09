@@ -1212,3 +1212,34 @@
 .pe-look-grid { grid-template-columns: repeat(auto-fill, 130px); gap: 12px; }
 .pe-shell .pe-look { box-sizing: border-box; width: 130px; overflow: hidden; }
 .pe-look-thumb { flex: none; }
+
+/* Interview: Talk or Type */
+.pe-way { display: flex; padding: 3px; margin-bottom: 10px; border-radius: 10px; background: var(--module); }
+.pe-shell .pe-way button { position: relative; flex: 1; height: 30px; border: 0; border-radius: 8px; background: none; box-shadow: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.pe-shell .pe-way button[aria-selected='true'] { color: var(--ink); }
+.pe-way button > span:not(.pe-way-pill) { position: relative; z-index: 1; }
+.pe-way-pill { position: absolute; inset: 0; border-radius: 8px; background: var(--raised); box-shadow: 0 1px 2px rgb(0 0 0 / 12%), 0 0 0 1px var(--line); }
+.pe-type { display: grid; gap: 8px; }
+.pe-type-list { list-style: none; margin: 0; padding: 2px; display: flex; flex-direction: column; gap: 6px; max-height: 280px; overflow-y: auto; }
+.pe-type-list li { max-width: 88%; padding: 8px 11px; border-radius: 12px; font-size: 13.5px; line-height: 1.45; white-space: pre-wrap; }
+.pe-type-ai { align-self: flex-start; background: var(--module); color: var(--ink); border-bottom-left-radius: 4px; }
+.pe-type-me { align-self: flex-end; background: var(--ink); color: var(--raised); border-bottom-right-radius: 4px; }
+.pe-type-dots { display: flex; gap: 4px; }
+.pe-type-dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: pe-dot 1s infinite ease-in-out; }
+.pe-type-dots span:nth-child(2) { animation-delay: 0.15s; }
+.pe-type-dots span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes pe-dot { 0%, 80%, 100% { opacity: 0.3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
+.pe-type-line { display: flex; align-items: flex-end; gap: 6px; }
+.pe-type-line textarea { flex: 1; resize: none; font: inherit; font-size: 13.5px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); color: var(--ink); }
+.pe-type-line textarea:focus { outline: 2px solid var(--signal, var(--ink)); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .pe-type-dots span { animation: none; } }
+
+/* Design tab: Auto spacing switch */
+.pe-switch { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; margin-bottom: 8px; }
+.pe-switch input { appearance: none; flex: none; position: relative; width: 34px; height: 20px; margin: 1px 0 0; border-radius: 999px; background: var(--line); cursor: pointer; transition: background 0.2s; }
+.pe-switch input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--raised); box-shadow: 0 1px 2px rgb(0 0 0 / 20%); transition: transform 0.2s; }
+.pe-switch input:checked { background: var(--ink); }
+.pe-switch input:checked::after { transform: translateX(14px); }
+.pe-switch input:focus-visible { outline: 2px solid var(--signal, var(--ink)); outline-offset: 2px; }
+.pe-switch span { display: grid; gap: 2px; font-size: 14px; }
+.pe-switch small { color: var(--muted); font-size: 12.5px; line-height: 1.4; }

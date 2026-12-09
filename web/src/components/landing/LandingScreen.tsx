@@ -23,6 +23,7 @@ type Props = {
   onOpenAuth: () => void
   onOpenSaved: () => void
   onVoiceStart: () => void
+  onTypeStart: () => void
   onImportPdf: (file: File) => void
   importing: boolean
   authModal: ReactNode
@@ -138,6 +139,7 @@ export function LandingScreen({
   onOpenAuth,
   onOpenSaved,
   onVoiceStart,
+  onTypeStart,
   onImportPdf,
   importing,
   authModal,
@@ -227,6 +229,11 @@ export function LandingScreen({
         <Microphone size={16} weight="bold" />
         {hasSaved ? 'Keep building by voice' : 'Talk it through'}
       </button>
+      {!hasSaved && (
+        <button type="button" className="ln-link ln-type-link" onClick={onTypeStart}>
+          or type it instead
+        </button>
+      )}
     </div>
   )
 

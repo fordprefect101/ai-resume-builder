@@ -552,3 +552,22 @@ export async function revokeMcpKey(id: string): Promise<void> {
   const res = await fetch(`${API_BASE}/account/mcp-keys/${encodeURIComponent(id)}`, { ...creds, method: 'DELETE' })
   await okJson(res, 'Could not cancel the key')
 }
+
+export type ChatResponse = {
+  sessionId: string
+  payload: unknown
+  version: number
+  assistantMessage: string
+}
+
+/** One typed turn with the same assistant the voice call uses (intake while it is in progress). */
+export async function chatResume(sessionId: string, message: string): Promise<ChatResponse> {
+  const res = await fetch(`${API_BASE}/chat`, {
+    ...creds,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sessionId, message }),
+  })
+  if (!res.ok) throw new Error(await apiErrorMessage(res, `Chat failed: ${res.status}`))
+  return res.json()
+}

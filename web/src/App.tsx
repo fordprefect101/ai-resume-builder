@@ -68,6 +68,8 @@ function App() {
   const [voiceActive, setVoiceActive] = useState(false)
   const [voiceMood, setVoiceMood] = useState<VoiceMood>('idle')
   const [voiceCaption, setVoiceCaption] = useState('Ready when you are.')
+  // How the person answers the first interview: by voice, or typed in a chat.
+  const [intakeWay, setIntakeWay] = useState<'talk' | 'type'>('talk')
   const [transcriptLog, setTranscriptLog] = useState<string[]>([])
   const [user, setUser] = useState<AuthUser | null>(null)
   const [authOpen, setAuthOpen] = useState(false)
@@ -376,7 +378,8 @@ function App() {
     setStatus('One section still says "Needs review". Your text is safe there to edit.')
   }
 
-  async function handleVoiceIntake() {
+  async function handleVoiceIntake(way: 'talk' | 'type' = 'talk') {
+    setIntakeWay(way)
     try {
       setStatus('Setting up your workspace…')
       const data = await startIntake()
@@ -387,7 +390,10 @@ function App() {
       setBasicsDirty(false)
       setScreen('workspace')
       setStatus('Confirm your personal details to start')
-      setVoice('clarifying', 'Confirm your details first, then we can talk.')
+      setVoice(
+        'clarifying',
+        way === 'type' ? 'Confirm your details first, then type your answers.' : 'Confirm your details first, then we can talk.'
+      )
     } catch (err) {
       setStatus(err instanceof Error ? err.message : 'Could not start')
     }
@@ -553,7 +559,7 @@ function App() {
       ).intake?.status
       setStatus('Personal details confirmed')
       setVoice('done', 'Details confirmed. Ready when you are.')
-      if (intakeStatus === 'in_progress') {
+      if (intakeStatus === 'in_progress' && intakeWay === 'talk') {
         await handleStartVoice(sessionIdRef.current, { skipGate: true })
       }
     } catch (err) {
@@ -707,7 +713,8 @@ function App() {
         onLogout={handleLogout}
         onOpenAuth={() => openAuth('Welcome back')}
         onOpenSaved={handleOpenSavedResume}
-        onVoiceStart={handleVoiceIntake}
+        onVoiceStart={() => handleVoiceIntake('talk')}
+        onTypeStart={() => handleVoiceIntake('type')}
         onImportPdf={handleImportPdf}
         importing={importing}
         authModal={authModal}
@@ -728,6 +735,11 @@ function App() {
       voiceActive={voiceActive}
       voiceMood={voiceMood}
       voiceCaption={voiceCaption}
+      intakeWay={intakeWay}
+      onIntakeWayChange={(way) => {
+        if (way === 'type') handleStopVoice()
+        setIntakeWay(way)
+      }}
       transcriptLog={transcriptLog}
       onConfirmBasics={handleConfirmBasics}
       onBasicsDirtyChange={setBasicsDirty}

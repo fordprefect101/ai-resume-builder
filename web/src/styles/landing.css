@@ -305,3 +305,5 @@
   .ln-pdf { margin-left: -70px; width: 140px; }
   .ln-pdf-bob { font-size: 11px; padding: 8px 10px; }
 }
+.ln-type-link { align-self: center; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 900px) { .ln-cta .ln-type-link { flex: 1 1 100%; } }
