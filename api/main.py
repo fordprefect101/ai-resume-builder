@@ -20,6 +20,7 @@ import assistant_result
 from byok import OwnKeyMiddleware, install_log_redaction, redact
 from auth import ensure_auth_schema, get_current_user, load_snapshot, require_user, user_resume_session
 from auth_routes import router as auth_router
+from events import router as events_router
 from google_auth import router as google_router
 from chat import run_chat
 from claims import claim_provenance
@@ -105,6 +106,7 @@ logger = logging.getLogger("contact")
 app = FastAPI(lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(google_router)
+app.include_router(events_router)
 # The person's own AI (Claude Code, Cursor...) works on their resumes here, with a key.
 mcp_app = mcp_server.http_app()
 app.mount("/mcp", mcp_app)

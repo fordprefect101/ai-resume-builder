@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { track } from './api/track'
 import {
   claimResume,
   GOOGLE_START_URL,
@@ -117,6 +118,10 @@ function App() {
     setVoiceActive(false)
     setVoice('idle')
   }, [contentLocked])
+
+  useEffect(() => {
+    track('visit')
+  }, [])
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -331,6 +336,7 @@ function App() {
       setImporting(true)
       setStatus('')
       const data = await importResumePdf(file)
+      track('resume_started', { way: 'pdf' })
       setSessionId(data.sessionId)
       sessionIdRef.current = data.sessionId
       applyPayload(data.payload)
@@ -383,6 +389,7 @@ function App() {
     try {
       setStatus('Setting up your workspace…')
       const data = await startIntake()
+      track('resume_started', { way })
       setSessionId(data.sessionId)
       sessionIdRef.current = data.sessionId
       applyPayload(data.payload)
@@ -654,6 +661,7 @@ function App() {
       return
     }
     // The print stylesheet shows only the resume page; "Save as PDF" keeps the text selectable.
+    track('pdf_download')
     window.print()
   }
 

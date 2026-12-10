@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { track } from '../api/track'
 import { caretAtStart, requestFocus, splitAtCaret } from './caret'
 import { Editable } from './Editable'
 import type { PageEditing } from './editing'
@@ -136,6 +137,7 @@ export function PointList({ payload, pointsKey, fallback, editing }: Props) {
     setImproving({ index, text, state: 'loading', options: [] })
     try {
       const options = await editing.improvePoint(pointsKey, text)
+      if (options.length) track('suggestion_shown', { count: options.length })
       setImproving((now) => (now && now.index === index && now.text === text ? { ...now, state: 'done', options } : now))
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not improve this bullet.'
@@ -260,6 +262,7 @@ export function PointList({ payload, pointsKey, fallback, editing }: Props) {
                 }
                 const next = [...texts]
                 next[index] = escapePlain(option)
+                track('suggestion_kept')
                 setImproving(null)
                 save(next, true)
               }}
