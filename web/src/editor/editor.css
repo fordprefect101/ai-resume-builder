@@ -1254,3 +1254,24 @@
 .pe-trim li .pe-link-button { grid-row: 1 / 3; grid-column: 2; white-space: nowrap; }
 @media (max-width: 640px) { .pe-trim li { grid-template-columns: 1fr; } .pe-trim li .pe-link-button { grid-row: auto; grid-column: 1; justify-self: start; } }
 @media print { .pe-trim { display: none; } }
+
+/* Can hiring software read it? */
+.pe-ats-list { display: grid; gap: 8px; margin: 4px 0 0; padding: 0; list-style: none; }
+.pe-ats-list li { display: grid; grid-template-columns: 16px 1fr; gap: 8px; align-items: start; font-size: 13px; line-height: 1.4; }
+.pe-ats-list li > svg { margin-top: 1px; }
+.pe-ats-list li.is-ok > svg { color: var(--muted); }
+.pe-ats-list li.is-warn > svg { color: var(--signal, var(--ink)); }
+.pe-ats-list strong { font-weight: 500; }
+.pe-ats-list small { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
+.pe-ats-keywords { display: grid; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.pe-ats-keywords h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.pe-ats-keywords p { display: grid; gap: 6px; margin: 0; }
+.pe-ats-keywords small { color: var(--muted); font-size: 12px; }
+.pe-ats-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pe-ats-chips > * { padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); font: 400 12px/1.6 var(--font-body); }
+.pe-ats-chips button { cursor: pointer; border-style: dashed; }
+.pe-ats-chips button:hover { border-style: solid; border-color: var(--ink); }
+.pe-ats-chips .is-gap { color: var(--muted); }
+.pe-shell .pe-ats .pe-ats-chips > button { min-height: 0; height: auto; padding: 2px 8px; border: 1px dashed var(--line); border-radius: 999px; background: transparent; box-shadow: none; color: var(--ink); font: 400 12px/1.6 var(--font-body); transform: none; }
+.pe-shell .pe-ats .pe-ats-chips > button:hover { border-style: solid; border-color: var(--ink); }
+.pe-ats > small.pe-panel-note:last-child { display: block; margin-top: 10px; }

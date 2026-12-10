@@ -78,3 +78,25 @@ numbers undercount. No privacy page yet that says this.
   because the answer is never read; the events endpoint reads the body itself.
 - *Logged-in lookups for a site with no logins.* Fix: portfolio events (`pf_*`) skip the account lookup.
 - *Leaking where people came from.* Fix: only a site name label (linkedin, github, google, direct, other), never the full referrer URL.
+
+## Fit tools inspired by ai-job-search (Dec 2026)
+
+Three ideas borrowed from github.com/ai-job-search-dev/ai-job-search, rebuilt around this app's facts.
+
+**1. What to drop when it can't fit one page.** Auto spacing stops at 9 pt, then gives up.
+Now a card under the page ranks bullets by plain rules (off the job's requirements, repeats
+another bullet, late in an older entry) and offers one-click removal that keeps the bullet in
+the master resume. *Could have broken:* suggesting an entry's only bullet (leaves an empty
+entry), so those are never offered. The card's first wording promised one removal would fit;
+testing needed four, so it now says to remove until the note goes away.
+
+**2. Echo traps in Tailor.** A tailored line must not copy the posting's phrasing or claim a
+posting keyword the facts don't back. Plain-code check (`api/echo_check.py`): 4+ word runs
+shared with the posting but not the facts, the posting's voice phrases, unbacked keywords.
+One rewrite, then flagged partial, never hidden. *Found on the way:* Tailor read each posting
+with the AI twice (analysis, then again to build the resume); it now reuses the first read.
+
+**3. Can hiring software read it?** ATS software reads only PDF text. The PDF is printed
+from the page in the browser, so the check reads the page text, not the PDF file: close, not
+identical, and the panel says so. On the owner's own resume it found a real issue at once:
+the "LinkedIn" link shows a word, not an address. Keyword gaps are shown, never stuffed in.

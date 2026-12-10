@@ -15,6 +15,7 @@ import { autoFitOn, useAutoFit } from '../../editor/autoFit'
 import { designOf, type Design } from '../../editor/design'
 import { PageBreaks } from '../../editor/PageBreaks'
 import { TrimCard } from '../../editor/TrimCard'
+import { AtsPanel } from '../../editor/AtsPanel'
 import { StrengthCard } from '../../editor/StrengthCard'
 import { PersonalDetailsForm } from '../resume/PersonalDetailsForm'
 import { IntelligencePanel } from '../intelligence'
@@ -452,6 +453,14 @@ export function WorkspaceScreen({
               contentLocked={contentLocked}
               onPayload={onPayloadUpdate}
               onStatus={onStatus}
+            />
+          )}
+          {tab === 'tailor' && (
+            <AtsPanel
+              payload={payload}
+              pageRef={pageRef}
+              version={`${version}-${JSON.stringify(fit)}`}
+              onAddSkill={canEdit ? (groups) => editor.editing.setSkillGroups(groups, true) : undefined}
             />
           )}
         </motion.aside>
