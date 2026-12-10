@@ -41,7 +41,19 @@ QUERIES = {
                  SELECT 1 FROM days d WHERE d.visitor = f.visitor AND d.day = f.first_day + 1))
         FROM firsts f
         WHERE f.first_day > %(since)s::date AND f.first_day < current_date""",
+    # Portfolio (ranaparth.in).
+    "pf_visitors": "SELECT count(DISTINCT visitor), count(*) FROM events WHERE name = 'pf_view' AND at > %(since)s",
+    "pf_pages": """
+        SELECT coalesce(props->>'page', '?'), count(*), count(DISTINCT visitor) FROM events
+        WHERE name = 'pf_view' AND at > %(since)s GROUP BY 1 ORDER BY 2 DESC""",
+    "pf_from": """
+        SELECT coalesce(props->>'from', '?'), count(DISTINCT visitor) FROM events
+        WHERE name = 'pf_view' AND at > %(since)s AND props->>'from' <> 'site' GROUP BY 1 ORDER BY 2 DESC""",
+    "pf_clicks": """
+        SELECT coalesce(props->>'target', '?'), count(*), count(DISTINCT visitor) FROM events
+        WHERE name = 'pf_click' AND at > %(since)s GROUP BY 1 ORDER BY 2 DESC""",
 }
+LISTS = {"started_by_way", "pf_pages", "pf_from", "pf_clicks"}
 
 
 def pct(part: float, whole: float) -> str:
@@ -59,7 +71,7 @@ def main() -> None:
         got = {}
         for key, sql in QUERIES.items():
             cur.execute(sql, params)
-            got[key] = cur.fetchall() if key == "started_by_way" else cur.fetchone()
+            got[key] = cur.fetchall() if key in LISTS else cur.fetchone()
 
     visitors = got["visitors"][0]
     started = got["started"][0]
@@ -76,6 +88,18 @@ def main() -> None:
     print(f"  AI suggestions shown:   {shown}, kept {kept} ({pct(kept, shown)})")
     print(f"  PDF downloads:          {pdfs} by {pdf_people} people")
     print(f"  Came back next day:     {returned} of {cohort} ({pct(returned, cohort)})")
+
+    pf_people, pf_views = got["pf_visitors"]
+    print()
+    print("Portfolio (ranaparth.in)")
+    print(f"  Visitors:               {pf_people} ({pf_views} page views)")
+    print("  Came from:              " + (", ".join(f"{k} {n}" for k, n in got["pf_from"]) or "none"))
+    print("  Pages (views / people):")
+    for page, views, people in got["pf_pages"]:
+        print(f"    {page:<20} {views} / {people}")
+    print("  Link clicks (clicks / people):")
+    for target, clicks, people in got["pf_clicks"] or [("none", 0, 0)]:
+        print(f"    {target:<20} {clicks} / {people}")
 
 
 if __name__ == "__main__":

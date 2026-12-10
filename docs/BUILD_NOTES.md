@@ -67,3 +67,14 @@ an unreadable one. The owner's own resume sits right at that floor.
 **Still open:** "came back next day" counts a browser, not a person; a new device or
 cleared storage looks like a new visitor. Browsers with Do Not Track send nothing, so
 numbers undercount. No privacy page yet that says this.
+
+## Portfolio tracking (Dec 2026)
+
+**Problem:** no idea who visits ranaparth.in, where they come from, or what they click.
+
+**What could break, and the fix for each:**
+- *Opening the API to another site.* Allowing ranaparth.in in CORS would apply to the whole
+  API. Fix: the portfolio uses `navigator.sendBeacon`, a plain text post that needs no CORS
+  because the answer is never read; the events endpoint reads the body itself.
+- *Logged-in lookups for a site with no logins.* Fix: portfolio events (`pf_*`) skip the account lookup.
+- *Leaking where people came from.* Fix: only a site name label (linkedin, github, google, direct, other), never the full referrer URL.

@@ -15,25 +15,24 @@ import re
 
 import psycopg
 from fastapi import APIRouter, Request, Response
-from pydantic import BaseModel
+from fastapi.concurrency import run_in_threadpool
 
 from auth import get_current_user
 
 router = APIRouter()
 log = logging.getLogger(__name__)
 
-EVENT_NAMES = {"visit", "resume_started", "suggestion_shown", "suggestion_kept", "pdf_download"}
-# Allowed props per event: short labels or small whole numbers only.
-PROP_KEYS = {"way", "count"}
+EVENT_NAMES = {
+    "visit", "resume_started", "suggestion_shown", "suggestion_kept", "pdf_download",
+    # The portfolio site (ranaparth.in): a page view and a click on an outside link.
+    "pf_view", "pf_click",
+}
+# Allowed props: short labels or small whole numbers only.
+PROP_KEYS = {"way", "count", "page", "target", "from"}
+MAX_BODY = 2048
 DAILY_CAP = 200
 _VISITOR = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 _LABEL = re.compile(r"^[a-z_]{1,24}$")
-
-
-class EventIn(BaseModel):
-    visitor: str
-    name: str
-    props: dict | None = None
 
 
 def clean_props(props: dict | None) -> dict:
@@ -71,10 +70,24 @@ def record_event(visitor: str, name: str, props: dict | None, user_id: str | Non
 
 
 @router.post("/events", status_code=204)
-def post_event(body: EventIn, request: Request) -> Response:
+async def post_event(request: Request) -> Response:
+    # Read the body ourselves: the portfolio sends it with navigator.sendBeacon, which
+    # posts text/plain from another site (no CORS needed, the answer is never read).
     try:
-        user = get_current_user(request)
-        record_event(body.visitor, body.name, body.props, str(user["id"]) if user else None)
+        raw = await request.body()
+        body = json.loads(raw[:MAX_BODY]) if len(raw) <= MAX_BODY else None
+        if not isinstance(body, dict):
+            return Response(status_code=204)
+        props = body.get("props") if isinstance(body.get("props"), dict) else None
+        name = str(body.get("name", ""))
+        visitor = str(body.get("visitor", ""))
+
+        def save() -> None:
+            # Portfolio events never look up the account: that site has no logins.
+            user = None if name.startswith("pf_") else get_current_user(request)
+            record_event(visitor, name, props, str(user["id"]) if user else None)
+
+        await run_in_threadpool(save)
     except Exception:  # tracking must never break the app
         log.warning("event not recorded", exc_info=True)
     return Response(status_code=204)
