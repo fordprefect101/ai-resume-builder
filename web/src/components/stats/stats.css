@@ -1,0 +1,40 @@
+/* Private visitor dashboard (/#stats). Same tokens as the editor, light and dark. */
+.st-page { min-height: 100dvh; max-width: 1080px; margin: 0 auto; padding: 40px 24px 64px; background: var(--canvas); color: var(--ink); font-family: var(--font-body); }
+body:has(.st-page) { background: var(--canvas); }
+.st-center { display: grid; place-items: center; text-align: center; }
+.st-center a { color: inherit; }
+.st-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+.st-eyebrow { margin: 0 0 4px; color: var(--muted); font: 400 12px/1.4 var(--font-mono); }
+.st-head h1 { margin: 0; font-size: 32px; letter-spacing: -0.02em; }
+.st-range { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--module); }
+.st-range button { padding: 6px 12px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: 500 13px/1 var(--font-body); cursor: pointer; }
+.st-range button[aria-pressed="true"] { background: var(--ink); color: var(--canvas); }
+.st-site { margin: 32px 0 12px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 18px; }
+.st-site small { margin-left: 6px; color: var(--muted); font: 400 12px var(--font-mono); }
+.st-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.st-tile, .st-card, .st-chart { padding: 14px 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--module); }
+.st-tile { display: grid; gap: 4px; }
+.st-tile span { color: var(--muted); font-size: 13px; }
+.st-tile strong { font-size: 30px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.st-tile small { color: var(--muted); font-size: 12px; }
+.st-chart { margin: 12px 0 0; }
+.st-chart figcaption { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; font-size: 13px; }
+.st-chart-read { color: var(--muted); font-variant-numeric: tabular-nums; }
+.st-chart svg { display: block; width: 100%; height: 120px; }
+.st-ticks { display: flex; justify-content: space-between; margin-top: 6px; color: var(--muted); font: 400 11px var(--font-mono); }
+.st-axis { stroke: var(--line); stroke-width: 1; }
+.st-bar { fill: var(--signal, var(--ink)); opacity: 0.85; }
+.st-bar.is-hot { opacity: 1; }
+.st-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
+.st-card h2 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+.st-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.st-list li { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; font-size: 13px; }
+.st-list-value { font-variant-numeric: tabular-nums; }
+.st-list-value small { color: var(--muted); }
+.st-list-track { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.st-list-track span { display: block; height: 100%; border-radius: 3px; background: var(--signal, var(--ink)); }
+.st-empty { margin: 0; color: var(--muted); font-size: 13px; }
+.st-big { margin: 0 0 10px; font-size: 28px; font-weight: 500; }
+.st-big small { color: var(--muted); font-size: 13px; font-weight: 400; }
+.st-foot { margin-top: 28px; color: var(--muted); font-size: 12px; }
+@media (max-width: 640px) { .st-page { padding: 24px 16px 48px; } .st-head h1 { font-size: 26px; } }

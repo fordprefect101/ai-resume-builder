@@ -34,7 +34,7 @@ QUERIES = {
     "pdf": "SELECT count(*), count(DISTINCT visitor) FROM events WHERE name = 'pdf_download' AND at > %(since)s",
     # Of visitors whose first day is at least a day old, how many visited again the next day.
     "next_day": """
-        WITH days AS (SELECT DISTINCT visitor, at::date AS day FROM events),
+        WITH days AS (SELECT DISTINCT visitor, at::date AS day FROM events WHERE name NOT LIKE 'pf\_%%'),
              firsts AS (SELECT visitor, min(day) AS first_day FROM days GROUP BY visitor)
         SELECT count(*),
                count(*) FILTER (WHERE EXISTS (
@@ -52,8 +52,53 @@ QUERIES = {
     "pf_clicks": """
         SELECT coalesce(props->>'target', '?'), count(*), count(DISTINCT visitor) FROM events
         WHERE name = 'pf_click' AND at > %(since)s GROUP BY 1 ORDER BY 2 DESC""",
+    "pf_clickers": "SELECT count(DISTINCT visitor) FROM events WHERE name = 'pf_click' AND at > %(since)s",
+    # Visitors per day (UTC), for the dashboard's charts.
+    "daily": """
+        SELECT at::date AS day,
+               count(DISTINCT visitor) FILTER (WHERE name = 'visit'),
+               count(DISTINCT visitor) FILTER (WHERE name = 'pf_view')
+        FROM events WHERE at > %(since)s GROUP BY 1 ORDER BY 1""",
 }
-LISTS = {"started_by_way", "pf_pages", "pf_from", "pf_clicks"}
+LISTS = {"started_by_way", "pf_pages", "pf_from", "pf_clicks", "daily"}
+
+
+def collect(cur, days: int) -> dict:
+    """Every number in the report, as plain data (used by this script and the dashboard)."""
+    cur.execute("SELECT now() - make_interval(days => %s)", (days,))
+    params = {"since": cur.fetchone()[0]}
+    got = {}
+    for key, sql in QUERIES.items():
+        cur.execute(sql, params)
+        got[key] = cur.fetchall() if key in LISTS else cur.fetchone()
+    shown, kept = got["shown"][0], got["kept"][0]
+    cohort, returned = got["next_day"]
+    pf_people, pf_views = got["pf_visitors"]
+    minutes = got["minutes_to_start"][0]
+    return {
+        "days": days,
+        "app": {
+            "visitors": got["visitors"][0],
+            "started": got["started"][0],
+            "startedBy": [{"label": k, "count": n} for k, n in got["started_by_way"]],
+            "minutesToStart": None if minutes is None else round(float(minutes), 1),
+            "suggestionsShown": shown,
+            "suggestionsKept": kept,
+            "pdfDownloads": got["pdf"][0],
+            "pdfPeople": got["pdf"][1],
+            "nextDayCohort": cohort,
+            "nextDayReturned": returned,
+        },
+        "portfolio": {
+            "visitors": pf_people,
+            "views": pf_views,
+            "clickers": got["pf_clickers"][0],
+            "from": [{"label": k, "people": n} for k, n in got["pf_from"]],
+            "pages": [{"label": k, "views": v, "people": n} for k, v, n in got["pf_pages"]],
+            "clicks": [{"label": k, "clicks": c, "people": n} for k, c, n in got["pf_clicks"]],
+        },
+        "daily": [{"day": d.isoformat(), "app": a, "portfolio": f} for d, a, f in got["daily"]],
+    }
 
 
 def pct(part: float, whole: float) -> str:
@@ -66,40 +111,31 @@ def main() -> None:
     args = parser.parse_args()
     load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
     with psycopg.connect(os.getenv("DATABASE_URL") or "") as conn, conn.cursor() as cur:
-        cur.execute("SELECT now() - make_interval(days => %s)", (args.days,))
-        params = {"since": cur.fetchone()[0]}
-        got = {}
-        for key, sql in QUERIES.items():
-            cur.execute(sql, params)
-            got[key] = cur.fetchall() if key in LISTS else cur.fetchone()
-
-    visitors = got["visitors"][0]
-    started = got["started"][0]
-    minutes = got["minutes_to_start"][0]
-    shown, kept = got["shown"][0], got["kept"][0]
-    pdfs, pdf_people = got["pdf"]
-    cohort, returned = got["next_day"]
-    ways = ", ".join(f"{way} {n}" for way, n in got["started_by_way"]) or "none"
+        data = collect(cur, args.days)
+    app, pf = data["app"], data["portfolio"]
+    visitors, started = app["visitors"], app["started"]
+    ways = ", ".join(f"{w['label']} {w['count']}" for w in app["startedBy"]) or "none"
+    minutes = app["minutesToStart"]
+    shown, kept = app["suggestionsShown"], app["suggestionsKept"]
+    cohort, returned = app["nextDayCohort"], app["nextDayReturned"]
 
     print(f"Last {args.days} days")
     print(f"  Visitors:               {visitors}")
     print(f"  Started a resume:       {started} ({pct(started, visitors)} of visitors) [{ways}]")
     print(f"  Typical time to start:  {'n/a' if minutes is None else f'{minutes:.1f} min'} (median)")
     print(f"  AI suggestions shown:   {shown}, kept {kept} ({pct(kept, shown)})")
-    print(f"  PDF downloads:          {pdfs} by {pdf_people} people")
+    print(f"  PDF downloads:          {app['pdfDownloads']} by {app['pdfPeople']} people")
     print(f"  Came back next day:     {returned} of {cohort} ({pct(returned, cohort)})")
-
-    pf_people, pf_views = got["pf_visitors"]
     print()
     print("Portfolio (ranaparth.in)")
-    print(f"  Visitors:               {pf_people} ({pf_views} page views)")
-    print("  Came from:              " + (", ".join(f"{k} {n}" for k, n in got["pf_from"]) or "none"))
+    print(f"  Visitors:               {pf['visitors']} ({pf['views']} page views)")
+    print("  Came from:              " + (", ".join(f"{r['label']} {r['people']}" for r in pf["from"]) or "none"))
     print("  Pages (views / people):")
-    for page, views, people in got["pf_pages"]:
-        print(f"    {page:<20} {views} / {people}")
+    for r in pf["pages"]:
+        print(f"    {r['label']:<20} {r['views']} / {r['people']}")
     print("  Link clicks (clicks / people):")
-    for target, clicks, people in got["pf_clicks"] or [("none", 0, 0)]:
-        print(f"    {target:<20} {clicks} / {people}")
+    for r in pf["clicks"] or [{"label": "none", "clicks": 0, "people": 0}]:
+        print(f"    {r['label']:<20} {r['clicks']} / {r['people']}")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource/instrument-sans/400.css'
 import '@fontsource/instrument-sans/500.css'
@@ -20,9 +20,25 @@ applySavedTheme()
 
 installOwnKeyFetch()
 
+// The private visitor dashboard lives at /#stats; loaded only there.
+// eslint-disable-next-line react-refresh/only-export-components -- entry file, not a module others import
+const StatsPage = lazy(() => import('./components/stats/StatsPage.tsx'))
+const onStats = window.location.hash === '#stats'
+window.addEventListener('hashchange', () => {
+  if ((window.location.hash === '#stats') !== onStats) window.location.reload()
+})
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
-    <OwnKeyBox />
+    {onStats ? (
+      <Suspense fallback={null}>
+        <StatsPage />
+      </Suspense>
+    ) : (
+      <>
+        <App />
+        <OwnKeyBox />
+      </>
+    )}
   </StrictMode>,
 )
