@@ -116,6 +116,88 @@ def test_claim_verification() -> bool:
     return ok
 
 
+def test_echo_traps() -> bool:
+    """Tailored lines answer the posting in the person's words: no lifted phrases, no
+    posting keyword the facts don't back, one rewrite then a flag (api/echo_check.py)."""
+    import jd_analyze
+    from echo_check import echo_problems, lifted_phrases, supported_keywords
+
+    problems: list[str] = []
+    posting = (
+        "We want someone who understands messy operational and planning problems and can "
+        "ship quickly. Experience with Kubernetes, Python and SQL. Stakeholder management."
+    )
+    facts = "Built planning tools in Python for the operations team. Wrote SQL reports for managers."
+
+    lifted = lifted_phrases("Turns messy operational and planning problems into tools", posting, facts)
+    if lifted != ["messy operational and planning problems"]:
+        problems.append(f"lifted phrase not found as one phrase: {lifted}")
+    if lifted_phrases("Built planning tools in Python for the operations team", posting, facts):
+        problems.append("words from the person's own facts were flagged")
+    if lifted_phrases("Wrote SQL reports in Python for operations", posting, facts):
+        problems.append("short shared words (under 4) were flagged")
+    if lifted_phrases("Has experience with Kubernetes, Python and SQL", "", facts):
+        problems.append("flagged a run with no posting to compare against")
+
+    bad = echo_problems("Ran Kubernetes clusters and Python jobs", posting, facts, ["Kubernetes", "Python", "SQL"])
+    if bad["unsupportedKeywords"] != ["Kubernetes"] or bad["ok"]:
+        problems.append(f"unsupported keyword not caught or supported one flagged: {bad}")
+    good = echo_problems("Ran Kubernetes clusters", posting, facts + " Ran Kubernetes clusters at work.", ["Kubernetes"])
+    if not good["ok"]:
+        problems.append(f"keyword backed by facts was flagged: {good}")
+    voice = echo_problems("Helped the team ship quickly", posting, facts, [], ["ship quickly"])
+    if voice["voice"] != ["ship quickly"]:
+        problems.append(f"posting's voice phrase not caught: {voice}")
+    if not echo_problems("Helped the team ship quickly", posting, facts + " we ship quickly", [], ["ship quickly"])["ok"]:
+        problems.append("voice phrase the person really used was flagged")
+    if supported_keywords(["Kubernetes", "Python", "sql", "Stakeholder management"], facts) != ["Python", "sql"]:
+        problems.append("supported keywords wrong (should match case-insensitively, facts only)")
+
+    # The writer: an echoing first draft gets one rewrite; a draft that still echoes is flagged.
+    payload = {"facts": [{"id": "f1", "content": facts}], "claims": []}
+    analysis = {"keywords": ["Kubernetes", "Python", "SQL"], "voicePhrases": ["ship quickly"]}
+
+    class Fake:
+        def __init__(self, replies):
+            self.replies, self.calls = list(replies), []
+            self.chat = self
+            self.completions = self
+
+        def create(self, **kwargs):
+            self.calls.append(kwargs["messages"])
+            text = self.replies.pop(0)
+            msg = type("M", (), {"content": json.dumps({"bullet": text})})
+            return type("R", (), {"choices": [type("C", (), {"message": msg})]})
+
+    saved = (jd_analyze.client, jd_analyze.api_key)
+    try:
+        jd_analyze.api_key = lambda: "test"
+        fake = Fake(["Ran Kubernetes and ships quickly on messy operational and planning problems",
+                     "Built planning tools in Python and wrote SQL reports for the operations team"])
+        jd_analyze.client = fake
+        out = jd_analyze.generate_grounded_bullet(payload, ["f1"], posting, analysis, posting)
+        if len(fake.calls) != 2 or not out["verification"]["echo"]["ok"]:
+            problems.append(f"echoing draft was not rewritten once: calls={len(fake.calls)} {out}")
+        sent = json.loads(fake.calls[0][1]["content"])
+        if sent.get("allowedKeywords") != ["Python", "SQL"] or sent.get("avoidPhrases") != ["ship quickly"]:
+            problems.append(f"writer not told which keywords are allowed: {sent}")
+        if "copied from the job posting" not in fake.calls[1][-1]["content"]:
+            problems.append("rewrite request does not say what was copied")
+
+        stubborn = Fake(["Ran Kubernetes clusters", "Ran Kubernetes clusters again"])
+        jd_analyze.client = stubborn
+        out = jd_analyze.generate_grounded_bullet(payload, ["f1"], posting, analysis, posting)
+        if len(stubborn.calls) != 2 or out["status"] == "supported" or out["verification"]["echo"]["ok"]:
+            problems.append(f"line still echoing after a rewrite was not flagged: {out}")
+    finally:
+        jd_analyze.client, jd_analyze.api_key = saved
+
+    for problem in problems:
+        print(f"  {problem}")
+    print(f"echo_traps: {'PASS' if not problems else 'FAIL'}")
+    return not problems
+
+
 def test_v5_upgrade_keeps_points() -> bool:
     raw = load_raw_fixture("sample_career.json")
     payload = normalize_payload(raw)
@@ -5441,7 +5523,7 @@ def test_several_resumes() -> bool:
             if err.status_code != 400:
                 problems.append(f"deleting Main gave {err.status_code}")
         # Tailoring to a job makes a resume of its own and opens it; Main is untouched.
-        def fake_variant(p, jd, name=None):
+        def fake_variant(p, jd, name=None, analysis=None):
             return {**p, "variants": {"variant_t1": {"id": "variant_t1", "name": name or "Job-specific resume",
                                                      "summary": "For this job", "includedIds": {"experience": [iid]},
                                                      "sectionOrder": ["experience"], "jdAnalysis": {"title": "SDE"}}}}
@@ -5803,6 +5885,7 @@ def main() -> int:
         test_page_edit_route_and_redo,
         test_several_resumes,
         test_mcp_server,
+        test_echo_traps,
     ]
     # The scripted databases in the cases above know nothing of the usage table, so the
     # endpoints' counting is switched off here. test_daily_limits checks the counting

@@ -1926,6 +1926,7 @@ def analyze_jd(session_id: str, body: AnalyzeJdBody, request: Request):
                         previous,
                         body.jobDescription,
                         name=body.variantName,
+                        analysis=analysis,
                     )
                     variant_id = next(
                         (vid for vid in made.get("variants") or {} if vid.startswith("variant_")),
