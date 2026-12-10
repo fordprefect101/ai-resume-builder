@@ -14,6 +14,7 @@ import { DesignPanel } from '../../editor/DesignPanel'
 import { autoFitOn, useAutoFit } from '../../editor/autoFit'
 import { designOf, type Design } from '../../editor/design'
 import { PageBreaks } from '../../editor/PageBreaks'
+import { TrimCard } from '../../editor/TrimCard'
 import { StrengthCard } from '../../editor/StrengthCard'
 import { PersonalDetailsForm } from '../resume/PersonalDetailsForm'
 import { IntelligencePanel } from '../intelligence'
@@ -468,6 +469,9 @@ export function WorkspaceScreen({
               onCount={onCount}
             />
           </div>
+          {canEdit && autoSpacing && fit && pages === 2 && (
+            <TrimCard payload={payload} onRemove={(pointId) => void editor.act({ type: 'remove_point', pointId })} />
+          )}
           {canEdit && <FloatingToolbar pageRef={pageRef} />}
           {canEdit && (
             <CommandBar sessionId={sessionId} disabled={!canEdit} onPayload={onPayloadUpdate} onStatus={onStatus} />
